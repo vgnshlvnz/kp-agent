@@ -22,7 +22,8 @@ obliquity_degrees = mean_obliquity(jd_utc)
 ## Command line
 
 Run a single command to print one JSON line containing UTC, UTC Julian day,
-local mean sidereal time in hours, and mean obliquity in degrees:
+local mean sidereal time in hours, mean obliquity in degrees, and the planet
+positions described below:
 
 ```sh
 python3 cli.py --local 1981-06-01T12:00:00 --zone Asia/Kuala_Lumpur --longitude 101.6869
@@ -32,7 +33,38 @@ python3 cli.py --local 1981-06-01T12:00:00 --zone Asia/Kuala_Lumpur --longitude 
 ID and longitude is east-positive. For repeated local times, add `--fold 0`
 for the earlier occurrence or `--fold 1` for the later occurrence. Skipped
 times are rejected. The CLI approximates both UT1 and TT with UTC; it does not
-apply UT1 or ΔT corrections. See the conventions below.
+apply UT1 or ΔT corrections. Add `--node mean|true` (default `mean`) and
+`--ayanamsa old-kp|kp-new` (default `kp-new`) to choose the settings below. See
+the conventions below.
+
+## Planetary positions
+
+`planets.py` returns tropical and KP sidereal longitudes, daily speed, and a
+retrograde flag for the Sun, Moon, Mars, Mercury, Jupiter, Venus, and Saturn,
+plus Rahu and Ketu. It needs [pyswisseph](https://pypi.org/project/pyswisseph/),
+installed with `pip install -r requirements.txt`. `planets.py` is the only
+module that depends on it.
+
+```python
+from planets import planetary_positions
+
+positions = planetary_positions(jd_utc, node="mean", ayanamsa="kp-new")
+moon_sidereal = positions["planets"]["Moon"]["sidereal_longitude"]
+```
+
+- `node` is `"mean"` (default) or `"true"`. Ketu is always opposite Rahu.
+- `ayanamsa` is `"kp-new"` (default, Swiss Ephemeris `SIDM_KRISHNAMURTI_VP291`)
+  or `"old-kp"` (`SIDM_KRISHNAMURTI`, the table value). They differ by about
+  1.2 arcminutes in 2006.
+- Sidereal longitude is tropical longitude minus the ayanamsa, in [0, 360).
+- `retrograde` is true when the daily speed is negative. The mean node is
+  always retrograde. The true node oscillates around the mean and is direct on
+  roughly a quarter of days in 2000–2030, so its flag changes with the date.
+- Positions use the built-in Moshier model, so no ephemeris files are needed.
+  The model covers years −3000 to 3000. Input is a UTC Julian day used as UT;
+  the UT1−UTC difference (under one second) moves the Moon by under one
+  arcsecond. Swiss applies ΔT internally.
+
 
 ## Conventions and limits
 
@@ -66,7 +98,7 @@ apply UT1 or ΔT corrections. See the conventions below.
 ## Tests
 
 Run `python3 -m unittest discover -s tests`. IANA time-zone data must be
-installed. Reference vectors for IAU 2006 GMST and obliquity are taken from the
+installed, and pyswisseph must be installed for the planet tests. Reference vectors for IAU 2006 GMST and obliquity are taken from the
 [ERFA validation suite](https://github.com/liberfa/erfa/blob/master/src/t_erfa_c.c).
 Further references: [IANA time-zone theory](https://data.iana.org/time-zones/tzdb/theory.html),
 [USNO Julian dates](https://aa.usno.navy.mil/data/JulianDate), and

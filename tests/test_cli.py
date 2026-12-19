@@ -63,6 +63,48 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertNotIn("Traceback", result.stderr)
 
+    def test_planets_in_output_with_default_settings(self):
+        result = run_cli(
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--longitude", "0",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["node"], "mean")
+        self.assertEqual(output["ayanamsa"], "kp-new")
+        self.assertAlmostEqual(output["ayanamsa_degrees"], 23.8636, delta=0.001)
+        self.assertEqual(
+            list(output["planets"]),
+            ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"],
+        )
+        self.assertAlmostEqual(output["planets"]["Sun"]["tropical_longitude"], 280.42, delta=0.01)
+
+    def test_node_and_ayanamsa_settings(self):
+        result = run_cli(
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--longitude", "0",
+            "--node", "true",
+            "--ayanamsa", "old-kp",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["node"], "true")
+        self.assertEqual(output["ayanamsa"], "old-kp")
+        self.assertAlmostEqual(output["ayanamsa_degrees"], 23.8435, delta=0.001)
+
+    def test_invalid_planet_settings_are_rejected(self):
+        result = run_cli(
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--longitude", "0",
+            "--node", "south",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("invalid choice", result.stderr)
+        self.assertEqual(result.stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()

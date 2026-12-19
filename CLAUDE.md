@@ -1,0 +1,33 @@
+# KP-Agent: working notes for Claude Code
+
+KP-Agent is a Python CLI for Krishnamurti Paddhati (KP) time and planet calculations.
+`datetimelocation.py` is stdlib-only. `planets.py` needs `pyswisseph`
+(`pip install -r requirements.txt`).
+
+## Standing workflow: issue, branch, PR
+
+Every change goes through this, without being asked each time:
+
+1. Open a GitHub issue with `gh issue create`. Describe the problem or feature
+   and list acceptance criteria.
+2. Work on a branch named `feat/<slug>` or `fix/<slug>` from an up-to-date
+   `main`. Never commit to `main`.
+3. Reference the issue in the commit message and the PR (`Closes #N`).
+4. Run `python3 -m unittest discover -s tests` and make sure it passes before
+   committing.
+5. Push the branch and open a PR with `gh pr create`. The PR body is the review
+   artifact: a summary, the test output, and sample CLI output for any
+   calculation change. Register the PR as an artifact.
+6. Do not merge. The user reviews and merges.
+
+Attribution:
+
+- Commit messages end with `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
+- PR bodies end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+
+## Project conventions
+
+- Match the existing style: type hints, short docstrings, no heavy comments.
+- Keep `datetimelocation.py` stdlib-only. Planet code goes in `planets.py`.
+- Ayanamsa and node defaults (`kp-new`, `mean`) are settings. Change them only
+  when asked.
