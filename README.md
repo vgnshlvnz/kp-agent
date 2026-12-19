@@ -123,6 +123,26 @@ Aquarius Saturn, Pisces Jupiter.
   them to the ascendant and cusps. Names are English, and nakshatra names use the
   common spelling.
 
+## Houses
+
+With `--chart`, the output gives the ascendant and MC (tropical and sidereal, with
+lords), 12 Placidus house cusps (sidereal, with lords), and for each planet its
+`house` and `houses_owned`.
+
+```sh
+python3 cli.py time --local 1992-03-11T06:14:00 --zone Asia/Kuala_Lumpur \
+  --longitude 101.6869 --latitude 3.139 --chart --ayanamsa lahiri
+```
+
+- Cusps are Placidus, from the tropical `swe.houses`, minus the selected ayanamsa.
+- House n runs from its cusp to the next cusp, half-open, wrapping from house 12 to
+  house 1. A planet occupies the house that holds its sidereal longitude.
+- A planet owns each house whose cusp sign lord is that planet. Intercepted signs
+  add no ownership. KP-Qt has not decided this yet, so it is a deliberate choice here.
+- Against KP-Qt's golden charts (`tests/fixtures/houses_golden.json`), old KP cusps
+  match exactly. Lahiri cusps match within 0.25 arcsecond, which is the difference
+  between KP-Qt's Lahiri table and Swiss's Lahiri.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a
