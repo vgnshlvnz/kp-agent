@@ -164,6 +164,31 @@ python3 cli.py relations --local 1992-03-11T06:14:00 --zone Asia/Kuala_Lumpur \
 The output is one JSON object with `conjunctions`, `aspects` (each with
 `house_distance`), and `nodes`. Output is JSON only.
 
+## Significators
+
+`significators.py` gives the signification layer. It takes the same inputs as
+`relations`: date, zone, latitude, and longitude.
+
+```sh
+python3 cli.py significators --local 1992-03-11T06:13:30 --zone Asia/Kuala_Lumpur \
+  --latitude 3.19 --longitude 101.72            # text (default)
+python3 cli.py significators ... --format json  # structured output
+```
+
+- **Planet view**, strongest first: houses occupied by the planet's star lord; the
+  house the planet occupies; houses owned by the star lord; houses the planet owns.
+- **House grades**, for a house with occupants O and owner = sign lord of its cusp:
+  - **A**: planets in the star of an occupant, meaning planets whose star lord is in O
+  - **B**: the occupants O
+  - **C**: planets in the star of the owner, meaning planets whose star lord is the owner
+  - **D**: the owner
+- **Cuspal sub lord**: the planet view of the sub lord of each cusp, giving the houses
+  it signifies, with the reason for each. Whether an event is promised is a judgement
+  for the reader.
+
+Ownership uses cusp sign lords only. Intercepted signs add no ownership. Rahu and Ketu
+are not added as agents in the grades. Their relations are reported by `relations`.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a

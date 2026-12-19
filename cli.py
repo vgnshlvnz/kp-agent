@@ -15,11 +15,12 @@ from datetimelocation import (
     utc_to_julian_day,
 )
 from planets import NODE_BODIES, planetary_positions
-from relations import summarize
+from relations import summarize as relations_summary
+from significators import GRADE_LEGEND, PLANET_VIEW_LABELS, summarize as significator_summary
 from zodiac import kp_table, lords_at
 
 
-SUBCOMMANDS = ("time", "planets", "range", "ayanamsas", "zodiac", "relations")
+SUBCOMMANDS = ("time", "planets", "range", "ayanamsas", "zodiac", "relations", "significators")
 FORMATS = ("json", "text", "table")
 AYANAMSA_FORMATS = ("table", "json")
 ZODIAC_FORMATS = ("table", "json")
@@ -44,6 +45,57 @@ def _add_planet_arguments(parser: argparse.ArgumentParser) -> None:
         "--ayanamsa", choices=tuple(s.slug for s in SYSTEMS), default=DEFAULT_AYANAMSA,
         help=f"Ayanamsa (default: {DEFAULT_AYANAMSA}; see the ayanamsas command)",
     )
+
+
+def _add_placement_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--local", required=True, help="Local date and time in ISO format")
+    parser.add_argument("--zone", required=True, help="IANA time-zone ID")
+    parser.add_argument("--fold", type=int, choices=(0, 1), help="Choose a repeated local time")
+    parser.add_argument(
+        "--latitude", required=True, type=float, help="Latitude in degrees, north positive"
+    )
+    parser.add_argument(
+        "--longitude", required=True, type=float, help="Longitude in degrees, east positive"
+    )
+    _add_planet_arguments(parser)
+
+
+def _placed_planets(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[dict, list[dict]]:
+    try:
+        local = datetime.fromisoformat(args.local)
+        utc = local_to_utc(local, args.zone, fold=args.fold)
+        jd = utc_to_julian_day(utc)
+        positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa, civil=local)
+        chart = chart_values(jd, args.latitude, args.longitude, args.ayanamsa, civil=local)
+    except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
+        parser.error(str(exc))
+    add_houses(positions["planets"], chart["house_cusps"])
+    return positions["planets"], chart["house_cusps"]
+
+
+def _names(items: list) -> str:
+    return ", ".join(str(item) for item in items) or "-"
+
+
+def _format_significators(summary: dict) -> str:
+    lines = ["Planets (strongest first)"]
+    for name, view in summary["planets"].items():
+        lines.append(f"  {name} (star lord {view['star_lord']})")
+        for group, label in PLANET_VIEW_LABELS.items():
+            lines.append(f"    {label}: {_names(view[group])}")
+    lines += ["", "Houses (grades A-D)"]
+    lines.append("  " + "; ".join(f"{grade} = {meaning}" for grade, meaning in GRADE_LEGEND.items()))
+    for house, grades in summary["houses"].items():
+        lines.append(f"  House {house}  owner {grades['owner']}")
+        for grade in ("A", "B", "C", "D"):
+            lines.append(f"    {grade}  {GRADE_LEGEND[grade]}: {_names(grades[grade])}")
+    lines += ["", "Cusps (sub lord signification)"]
+    for house, cusp in summary["cusps"].items():
+        signified = "; ".join(
+            f"house {item['house']} ({', '.join(item['reasons'])})" for item in cusp["signifies"]
+        ) or "-"
+        lines.append(f"  Cusp {house}  sub lord {cusp['sub_lord']} signifies: {signified}")
+    return "\n".join(lines)
 
 
 def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
@@ -223,30 +275,27 @@ def main() -> None:
     relations_parser = subparsers.add_parser(
         "relations", help="conjunctions, aspects, and Rahu/Ketu agents"
     )
-    relations_parser.add_argument("--local", required=True, help="Local date and time in ISO format")
-    relations_parser.add_argument("--zone", required=True, help="IANA time-zone ID")
-    relations_parser.add_argument("--fold", type=int, choices=(0, 1), help="Choose a repeated local time")
-    relations_parser.add_argument(
-        "--latitude", required=True, type=float, help="Latitude in degrees, north positive"
+    _add_placement_arguments(relations_parser)
+
+    significators_parser = subparsers.add_parser(
+        "significators", help="planet view, house grades A-D, and cuspal signification"
     )
-    relations_parser.add_argument(
-        "--longitude", required=True, type=float, help="Longitude in degrees, east positive"
+    _add_placement_arguments(significators_parser)
+    significators_parser.add_argument(
+        "--format", choices=("text", "json"), default="text", help="Output format (default: text)"
     )
-    _add_planet_arguments(relations_parser)
 
     args = parser.parse_args(argv)
 
     if args.command == "relations":
-        try:
-            local = datetime.fromisoformat(args.local)
-            utc = local_to_utc(local, args.zone, fold=args.fold)
-            jd = utc_to_julian_day(utc)
-            positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa, civil=local)
-            chart = chart_values(jd, args.latitude, args.longitude, args.ayanamsa, civil=local)
-        except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
-            parser.error(str(exc))
-        add_houses(positions["planets"], chart["house_cusps"])
-        print(json.dumps(summarize(positions["planets"])))
+        planets, _ = _placed_planets(args, parser)
+        print(json.dumps(relations_summary(planets)))
+        return
+
+    if args.command == "significators":
+        planets, cusps = _placed_planets(args, parser)
+        summary = significator_summary(planets, cusps)
+        print(json.dumps(summary) if args.format == "json" else _format_significators(summary))
         return
 
     if args.command == "zodiac":
