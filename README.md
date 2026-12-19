@@ -189,6 +189,24 @@ python3 cli.py significators ... --format json  # structured output
 Ownership uses cusp sign lords only. Intercepted signs add no ownership. Rahu and Ketu
 are not added as agents in the grades. Their relations are reported by `relations`.
 
+## Places
+
+`places.py` looks up a city in the GeoNames data bundled with
+[geonamescache](https://pypi.org/project/geonamescache/), which is installed with
+`pip install -r requirements.txt`. It gives the latitude, longitude, country, and IANA
+time zone.
+
+```sh
+python3 cli.py place Setapak                 # {"latitude": 3.207, "longitude": 101.727, ...}
+python3 cli.py place Paris --country FR
+```
+
+`relations` and `significators` accept `--place NAME` in place of `--latitude` and
+`--longitude`. The time zone defaults to the place's zone, and `--zone` overrides it.
+`--country` chooses between places that share a name. A name that matches more than
+one place is rejected, with the candidates listed. The data includes cities with at
+least 15,000 people, so smaller places need their coordinates typed in.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a

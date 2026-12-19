@@ -484,5 +484,31 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--latitude", result.stderr)
 
+    def test_place_command_prints_the_lookup(self):
+        result = run_cli("place", "Setapak")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        place = json.loads(result.stdout)
+        self.assertEqual((place["name"], place["country"]), ("Setapak", "MY"))
+
+    def test_place_command_rejects_unknown_names(self):
+        result = run_cli("place", "Nonexistent Place X")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("no place named", result.stderr)
+
+    def test_place_option_gives_the_same_chart_as_its_coordinates(self):
+        common = ("--local", "1992-03-11T06:13:30", "--format", "json")
+        by_place = run_cli("significators", *common, "--place", "Setapak")
+        by_coordinates = run_cli(
+            "significators", *common,
+            "--latitude", "3.207", "--longitude", "101.727", "--zone", "Asia/Kuala_Lumpur",
+        )
+        self.assertEqual(by_place.returncode, 0, by_place.stderr)
+        self.assertEqual(json.loads(by_place.stdout), json.loads(by_coordinates.stdout))
+
+    def test_country_without_place_is_rejected(self):
+        result = run_cli("significators", "--local", "1992-03-11T06:13:30", "--country", "MY")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--country needs --place", result.stderr)
+
 if __name__ == "__main__":
     unittest.main()
