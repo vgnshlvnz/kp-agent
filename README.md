@@ -19,6 +19,21 @@ lst_hours = local_mean_sidereal_time(jd_utc, 101.6869)
 obliquity_degrees = mean_obliquity(jd_utc)
 ```
 
+## Command line
+
+Run a single command to print one JSON line containing UTC, UTC Julian day,
+local mean sidereal time in hours, and mean obliquity in degrees:
+
+```sh
+python3 cli.py --local 1981-06-01T12:00:00 --zone Asia/Kuala_Lumpur --longitude 101.6869
+```
+
+`--local` must be a timezone-naive ISO date and time; `--zone` is an IANA zone
+ID and longitude is east-positive. For repeated local times, add `--fold 0`
+for the earlier occurrence or `--fold 1` for the later occurrence. Skipped
+times are rejected. The CLI approximates both UT1 and TT with UTC; it does not
+apply UT1 or ΔT corrections. See the conventions below.
+
 ## Conventions and limits
 
 - Time zones use the host's IANA data, or Python's `tzdata` package if
