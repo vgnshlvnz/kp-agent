@@ -32,3 +32,8 @@ Attribution:
 - Node default is `mean`. The ayanamsa default is `kp-straight-line-adjusted`,
   which is KP-Qt's recorded decision (KP-Qt `CLAUDE.md`, "Variant decisions",
   2026-11-17). Both are settings. Change them only when asked.
+- Do not involve KP-Qt's "User Defined" ayanamsa, as it is not ported and has no implemented value.
+- Grill-me on any deviation from the conventions, especially changes to node or ayanamsa defaults.
+- make sure the codebase is lean and easy to understand and maintain. Avoid unnecessary complexity and keep functions focused on a single responsibility.
+- do not compare KP-Qt's code directly for correctness; use it only as a reference for expected behavior where applicable.
+- Ensure that tests and fixtures reflect the intended behavior of the KP-Agent implementation, not KP-Qt's internal logic.
