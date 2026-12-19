@@ -7,6 +7,7 @@ to sidereal with the same ayanamsa that planets.py uses.
 import swisseph as swe
 from datetime import datetime
 
+from ayanamsa import DEFAULT_AYANAMSA
 from planets import ayanamsa_degrees
 
 
@@ -47,7 +48,7 @@ def chart_values(
     jd_ut: float,
     latitude: float,
     longitude: float,
-    ayanamsa: str = "kp-new",
+    ayanamsa: str = DEFAULT_AYANAMSA,
     civil: datetime | None = None,
 ) -> dict:
     """Return the ascendant and 12 Placidus house cusps for a UT Julian day."""

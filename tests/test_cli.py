@@ -72,8 +72,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         output = json.loads(result.stdout)
         self.assertEqual(output["node"], "mean")
-        self.assertEqual(output["ayanamsa"], "kp-new")
-        self.assertAlmostEqual(output["ayanamsa_degrees"], 23.8636, delta=0.001)
+        self.assertEqual(output["ayanamsa"], "kp-straight-line-adjusted")
+        self.assertAlmostEqual(output["ayanamsa_degrees"], 23.9287, delta=0.001)
         self.assertEqual(
             list(output["planets"]),
             ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"],
@@ -154,7 +154,7 @@ class CliTests(unittest.TestCase):
             with self.subTest(body=body):
                 matches = [line for line in lines if line.startswith(f"{body}: tropical ")]
                 self.assertEqual(len(matches), 1)
-        self.assertIn("ayanamsa: kp-new", lines)
+        self.assertIn("ayanamsa: kp-straight-line-adjusted", lines)
 
     def test_table_format_has_header_and_one_row_per_body(self):
         result = run_cli(

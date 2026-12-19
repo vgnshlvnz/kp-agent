@@ -3,6 +3,8 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
+import swisseph as swe
+
 import ayanamsa
 from planets import ayanamsa_degrees
 
@@ -39,6 +41,18 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(checked, 90)
 
 
+class BasisTests(unittest.TestCase):
+    def test_swiss_ayanamsa_includes_the_same_nutation_as_kp_qt(self):
+        # Swiss's default ayanamsa minus its NONUT value should equal KP-Qt's dpsi.
+        for jd in (JD_2006, swe.julday(2025, 6, 1, 12.0), swe.julday(1900, 1, 1, 0.0)):
+            with self.subTest(jd=jd):
+                swe.set_sid_mode(swe.SIDM_KRISHNAMURTI, 0, 0)
+                default = swe.get_ayanamsa_ex_ut(jd, swe.FLG_MOSEPH)[1]
+                no_nutation = swe.get_ayanamsa_ex_ut(jd, swe.FLG_MOSEPH | swe.FLG_NONUT)[1]
+                mean, offset = ayanamsa.kp_qt_values("lahiri", jd, None)
+                self.assertAlmostEqual(default - no_nutation, offset - mean, delta=1e-5)
+
+
 class OffsetTests(unittest.TestCase):
     def test_offset_is_mean_plus_nutation(self):
         mean, offset = ayanamsa.kp_qt_values("lahiri", JD_2006, None)
@@ -58,9 +72,15 @@ class OffsetTests(unittest.TestCase):
         second = ayanamsa.kp_qt_values("lahiri", JD_2006, datetime(2025, 6, 1, 20, 0))
         self.assertEqual(first, second)
 
-    def test_kp_closed_form_requires_civil_time(self):
-        with self.assertRaisesRegex(ValueError, "civil"):
-            ayanamsa.kp_qt_values("kp-ayanamsa", JD_2006, None)
+    def test_kp_closed_form_without_civil_uses_ut_calendar(self):
+        self.assertEqual(
+            ayanamsa.kp_qt_values("kp-ayanamsa", JD_2006, None),
+            ayanamsa.kp_qt_values("kp-ayanamsa", JD_2006, CIVIL_2006),
+        )
+
+    def test_default_is_kp_qt_recorded_decision(self):
+        self.assertEqual(ayanamsa.DEFAULT_AYANAMSA, "kp-straight-line-adjusted")
+        self.assertAlmostEqual(ayanamsa_degrees(JD_2006), 23.9287, delta=0.0001)
 
     def test_swiss_systems_are_not_kp_qt_values(self):
         with self.assertRaisesRegex(ValueError, "Swiss Ephemeris"):

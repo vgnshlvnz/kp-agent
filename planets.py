@@ -9,7 +9,7 @@ See README.md for the time-scale and ayanamsa conventions.
 import swisseph as swe
 from datetime import datetime
 
-from ayanamsa import kp_qt_values, system
+from ayanamsa import DEFAULT_AYANAMSA, kp_qt_values, system
 
 
 _MOSHIER_MIN_JD = 625000.5
@@ -41,7 +41,9 @@ def _swiss_offset(jd_ut: float, ayanamsa: str) -> float:
     return value
 
 
-def ayanamsa_degrees(jd_ut: float, ayanamsa: str = "kp-new", civil: datetime | None = None) -> float:
+def ayanamsa_degrees(
+    jd_ut: float, ayanamsa: str = DEFAULT_AYANAMSA, civil: datetime | None = None
+) -> float:
     """Return the sidereal offset in degrees for a UT Julian day.
 
     old-kp and kp-new come from Swiss Ephemeris, which sets its sidereal mode
@@ -62,7 +64,11 @@ def _longitude_and_speed(jd_ut: float, body: int) -> tuple[float, float]:
 
 
 def planetary_positions(
-    jd_ut: float, *, node: str = "mean", ayanamsa: str = "kp-new", civil: datetime | None = None
+    jd_ut: float,
+    *,
+    node: str = "mean",
+    ayanamsa: str = DEFAULT_AYANAMSA,
+    civil: datetime | None = None,
 ) -> dict:
     """Return tropical and sidereal longitudes, speed, and retrograde flags.
 

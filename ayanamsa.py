@@ -12,7 +12,7 @@ tools/ayanamsa-ref writes for every system at nine epochs.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 import math
 
 
@@ -172,6 +172,9 @@ SYSTEMS = (
     System("jn-bhasin", "J.N.Bhasin", "zero-point", "KP-Qt"),
     System("usha-shashi", "Usha Shashi", "zero-point", "KP-Qt"),
 )
+
+# KP-Qt's recorded human decision (CLAUDE.md "Variant decisions", 2026-11-17).
+DEFAULT_AYANAMSA = "kp-straight-line-adjusted"
 
 
 def system(slug: str) -> System:
@@ -423,12 +426,21 @@ def _zero_point_mean(jd_ut: float, slug: str) -> float:
     return _norm360(-(lon - ayan_t0))
 
 
+def _ut_civil(jd_ut: float) -> datetime:
+    """UT calendar date and time of jd_ut. KP-Qt uses this when no KP date is set."""
+    try:
+        return (datetime(2000, 1, 1, 12) + timedelta(days=jd_ut - J2000)).replace(microsecond=0)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("jd_ut is outside the datetime range") from exc
+
+
 def kp_qt_values(slug: str, jd_ut: float, civil: datetime | None) -> tuple[float, float]:
     """Return (mean ayanamsa, sidereal offset) in degrees for a KP-Qt system.
 
     The sidereal offset is what KP-Qt subtracts from tropical longitude: mean plus
     IAU 1980 nutation in longitude, except Nil Ayanamsa, where it is 0. KP closed
-    forms use the civil date and time, not jd_ut. civil is required for them.
+    forms use the civil local date and time. Without civil they use the UT
+    calendar date and time of jd_ut, as KP-Qt does when no KP date is set.
     """
     item = system(slug)
     if item.kind == "swiss-sidereal":
@@ -438,9 +450,7 @@ def kp_qt_values(slug: str, jd_ut: float, civil: datetime | None) -> tuple[float
     if not math.isfinite(jd_ut):
         raise ValueError("jd_ut must be finite")
     if item.kind == "kp-closed-form":
-        if civil is None:
-            raise ValueError(f"{item.name} needs the civil local date and time")
-        mean = _kp_closed_form(slug, civil)
+        mean = _kp_closed_form(slug, civil if civil is not None else _ut_civil(jd_ut))
     else:
         mean = _zero_point_mean(jd_ut, slug)
     return mean, mean + _nutation_lon_deg(jd_ut)
