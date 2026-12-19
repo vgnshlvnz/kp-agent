@@ -1,7 +1,7 @@
 """Command-line access to the time and place calculations."""
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import json
 import sys
 from zoneinfo import ZoneInfoNotFoundError
@@ -15,14 +15,22 @@ from datetimelocation import (
 from planets import AYANAMSAS, NODE_BODIES, planetary_positions
 
 
-SUBCOMMANDS = ("time", "planets")
+SUBCOMMANDS = ("time", "planets", "range")
 FORMATS = ("json", "text", "table")
+MAX_RANGE_SAMPLES = 10000
 
 
-def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--local", required=True, help="Local date and time in ISO format")
-    parser.add_argument("--zone", required=True, help="IANA time-zone ID")
-    parser.add_argument("--fold", type=int, choices=(0, 1), help="Choose a repeated local time")
+def _utc_date(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid ISO date: {value!r}") from exc
+    if parsed.tzinfo is not None:
+        raise argparse.ArgumentTypeError("dates must not include a time zone; they are read as UTC")
+    return parsed.replace(tzinfo=timezone.utc)
+
+
+def _add_planet_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--node", choices=tuple(NODE_BODIES), default="mean", help="Rahu/Ketu node (default: mean)"
     )
@@ -30,9 +38,50 @@ def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
         "--ayanamsa", choices=tuple(AYANAMSAS), default="kp-new",
         help="KP ayanamsa (default: kp-new)",
     )
+
+
+def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--local", required=True, help="Local date and time in ISO format")
+    parser.add_argument("--zone", required=True, help="IANA time-zone ID")
+    parser.add_argument("--fold", type=int, choices=(0, 1), help="Choose a repeated local time")
+    _add_planet_arguments(parser)
     parser.add_argument(
         "--format", choices=FORMATS, default="json", help="Output format (default: json)"
     )
+
+
+def _range_lines(
+    start: datetime, end: datetime, step_days: int, node: str, ayanamsa: str
+) -> list[str]:
+    if end < start:
+        raise ValueError("--end must not be before --start")
+    if step_days < 1:
+        raise ValueError("--step-days must be at least 1")
+    count = (end - start) // timedelta(days=step_days) + 1
+    if count > MAX_RANGE_SAMPLES:
+        raise ValueError(f"range has {count} samples; the limit is {MAX_RANGE_SAMPLES}")
+
+    samples = []
+    for index in range(count):
+        when = start + timedelta(days=step_days * index)
+        planets = planetary_positions(
+            utc_to_julian_day(when), node=node, ayanamsa=ayanamsa
+        )["planets"]
+        samples.append((when, planets))
+
+    lines = []
+    for (previous_when, previous), (when, planets) in zip(samples, samples[1:]):
+        lines.append(json.dumps({"utc": previous_when.isoformat(), "planets": previous}))
+        for name, planet in planets.items():
+            if planet["retrograde"] != previous[name]["retrograde"]:
+                lines.append(json.dumps({
+                    "event": "retrograde_start" if planet["retrograde"] else "retrograde_end",
+                    "body": name,
+                    "between": [previous_when.isoformat(), when.isoformat()],
+                }))
+    last_when, last_planets = samples[-1]
+    lines.append(json.dumps({"utc": last_when.isoformat(), "planets": last_planets}))
+    return lines
 
 
 def _format_result(result: dict, output_format: str) -> str:
@@ -84,7 +133,31 @@ def main() -> None:
     planets_parser = subparsers.add_parser("planets", help="planet positions only")
     _add_shared_arguments(planets_parser)
 
+    range_parser = subparsers.add_parser(
+        "range", help="planet positions and retrograde changes over a date range"
+    )
+    range_parser.add_argument(
+        "--start", required=True, type=_utc_date, help="Start date, read as UTC (YYYY-MM-DD)"
+    )
+    range_parser.add_argument(
+        "--end", required=True, type=_utc_date, help="End date, read as UTC (YYYY-MM-DD)"
+    )
+    range_parser.add_argument(
+        "--step-days", required=True, type=int, help="Days between samples (at least 1)"
+    )
+    _add_planet_arguments(range_parser)
+
     args = parser.parse_args(argv)
+
+    if args.command == "range":
+        try:
+            lines = _range_lines(
+                args.start, args.end, args.step_days, args.node, args.ayanamsa
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+        print("\n".join(lines))
+        return
 
     try:
         local = datetime.fromisoformat(args.local)

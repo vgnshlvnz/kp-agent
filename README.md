@@ -44,6 +44,19 @@ python3 cli.py planets --local 1981-06-01T12:00:00 --zone Asia/Kuala_Lumpur
 python3 cli.py planets --local 1981-06-01T12:00:00 --zone Asia/Kuala_Lumpur --format table
 ```
 
+The `range` subcommand samples planet positions across a UTC date range and
+prints one JSON line per sample, plus one line per retrograde change:
+
+```sh
+python3 cli.py range --start 2006-01-01 --end 2006-12-31 --step-days 7
+```
+
+Each sample line has `utc` and `planets`. An event line has `event`
+(`retrograde_start` or `retrograde_end`), `body`, and `between`, the two sample
+times that bracket the change. Dates are read as UTC and must not include a time
+zone. A range may have at most 10000 samples. `--node` and `--ayanamsa` apply as
+usual.
+
 `--local` must be a timezone-naive ISO date and time; `--zone` is an IANA zone
 ID and longitude is east-positive. For repeated local times, add `--fold 0`
 for the earlier occurrence or `--fold 1` for the later occurrence. Skipped
