@@ -6,6 +6,7 @@ import json
 import sys
 from zoneinfo import ZoneInfoNotFoundError
 
+from chart import add_sub_lords, chart_values
 from datetimelocation import (
     local_mean_sidereal_time,
     local_to_utc,
@@ -47,6 +48,13 @@ def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
     _add_planet_arguments(parser)
     parser.add_argument(
         "--format", choices=FORMATS, default="json", help="Output format (default: json)"
+    )
+    parser.add_argument(
+        "--chart", action="store_true",
+        help="Add ascendant, Placidus house cusps, and sub-lords (needs --latitude and --longitude)",
+    )
+    parser.add_argument(
+        "--latitude", type=float, help="Latitude in degrees, north positive (with --chart)"
     )
 
 
@@ -132,6 +140,9 @@ def main() -> None:
 
     planets_parser = subparsers.add_parser("planets", help="planet positions only")
     _add_shared_arguments(planets_parser)
+    planets_parser.add_argument(
+        "--longitude", type=float, help="Longitude in degrees, east positive (with --chart)"
+    )
 
     range_parser = subparsers.add_parser(
         "range", help="planet positions and retrograde changes over a date range"
@@ -159,6 +170,9 @@ def main() -> None:
         print("\n".join(lines))
         return
 
+    if args.chart and (args.latitude is None or args.longitude is None):
+        parser.error("--chart requires --latitude and --longitude")
+
     try:
         local = datetime.fromisoformat(args.local)
         utc = local_to_utc(local, args.zone, fold=args.fold)
@@ -167,7 +181,11 @@ def main() -> None:
         if args.command == "time":
             result["local_mean_sidereal_hours"] = local_mean_sidereal_time(jd, args.longitude)
             result["mean_obliquity_degrees"] = mean_obliquity(jd)
-        result.update(planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa))
+        positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa)
+        if args.chart:
+            add_sub_lords(positions["planets"])
+            result.update(chart_values(jd, args.latitude, args.longitude, args.ayanamsa))
+        result.update(positions)
     except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
         parser.error(str(exc))
 

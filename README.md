@@ -54,8 +54,20 @@ python3 cli.py range --start 2006-01-01 --end 2006-12-31 --step-days 7
 Each sample line has `utc` and `planets`. An event line has `event`
 (`retrograde_start` or `retrograde_end`), `body`, and `between`, the two sample
 times that bracket the change. Dates are read as UTC and must not include a time
+Each sample line has `utc` and `planets`. An event line has `event`
+(`retrograde_start` or `retrograde_end`), `body`, and `between`, the two sample
+times that bracket the change. Dates are read as UTC and must not include a time
 zone. A range may have at most 10000 samples. `--node` and `--ayanamsa` apply as
 usual.
+
+Add `--chart --latitude LAT --longitude LON` to `time` or `planets` to include
+KP chart values. This adds `ascendant` and 12 `house_cusps` (Placidus, each with
+tropical and sidereal longitude), and a `sub_lord` for the ascendant, each cusp,
+and each planet. Latitude must be within ±66.5°, the Placidus limit, and north
+positive. Sub-lords use the 27 nakshatras, each split into nine parts in
+Vimshottari proportions (Ketu 7, Venus 20, Sun 6, Moon 10, Mars 7, Rahu 18,
+Jupiter 16, Saturn 19, Mercury 17; 120 in total), starting from each nakshatra's
+own lord. Cusps are sidereal with the selected ayanamsa.
 
 `--local` must be a timezone-naive ISO date and time; `--zone` is an IANA zone
 ID and longitude is east-positive. For repeated local times, add `--fold 0`

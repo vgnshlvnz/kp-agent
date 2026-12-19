@@ -257,6 +257,58 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertNotIn("Traceback", result.stderr)
 
+    def test_chart_adds_cusps_and_sub_lords(self):
+        result = run_cli(
+            "time",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--longitude", "101.6869",
+            "--latitude", "3.139",
+            "--chart",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertIn("ascendant", output)
+        self.assertEqual(len(output["house_cusps"]), 12)
+        self.assertEqual([cusp["house"] for cusp in output["house_cusps"]], list(range(1, 13)))
+        self.assertIn("sub_lord", output["ascendant"])
+        for planet in output["planets"].values():
+            self.assertIn("sub_lord", planet)
+
+    def test_planets_chart_needs_latitude_and_longitude(self):
+        result = run_cli(
+            "planets",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--latitude", "3.139",
+            "--chart",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--chart requires --latitude and --longitude", result.stderr)
+
+    def test_chart_rejects_latitude_beyond_placidus_limit(self):
+        result = run_cli(
+            "time",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "UTC",
+            "--longitude", "0",
+            "--latitude", "70",
+            "--chart",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("latitude", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_without_chart_output_has_no_cusps(self):
+        result = run_cli(
+            "planets",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "UTC",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("house_cusps", json.loads(result.stdout))
+        self.assertNotIn("sub_lord", json.loads(result.stdout)["planets"]["Sun"])
+
 
 if __name__ == "__main__":
     unittest.main()
