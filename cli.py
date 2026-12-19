@@ -6,6 +6,7 @@ import json
 import sys
 from zoneinfo import ZoneInfoNotFoundError
 
+from ayanamsa import SYSTEMS
 from chart import add_sub_lords, chart_values
 from datetimelocation import (
     local_mean_sidereal_time,
@@ -13,11 +14,12 @@ from datetimelocation import (
     mean_obliquity,
     utc_to_julian_day,
 )
-from planets import AYANAMSAS, NODE_BODIES, planetary_positions
+from planets import NODE_BODIES, planetary_positions
 
 
-SUBCOMMANDS = ("time", "planets", "range")
+SUBCOMMANDS = ("time", "planets", "range", "ayanamsas")
 FORMATS = ("json", "text", "table")
+AYANAMSA_FORMATS = ("table", "json")
 MAX_RANGE_SAMPLES = 10000
 
 
@@ -36,8 +38,8 @@ def _add_planet_arguments(parser: argparse.ArgumentParser) -> None:
         "--node", choices=tuple(NODE_BODIES), default="mean", help="Rahu/Ketu node (default: mean)"
     )
     parser.add_argument(
-        "--ayanamsa", choices=tuple(AYANAMSAS), default="kp-new",
-        help="KP ayanamsa (default: kp-new)",
+        "--ayanamsa", choices=tuple(s.slug for s in SYSTEMS), default="kp-new",
+        help="Ayanamsa (default: kp-new; see the ayanamsas command)",
     )
 
 
@@ -73,7 +75,7 @@ def _range_lines(
     for index in range(count):
         when = start + timedelta(days=step_days * index)
         planets = planetary_positions(
-            utc_to_julian_day(when), node=node, ayanamsa=ayanamsa
+            utc_to_julian_day(when), node=node, ayanamsa=ayanamsa, civil=when
         )["planets"]
         samples.append((when, planets))
 
@@ -90,6 +92,25 @@ def _range_lines(
     last_when, last_planets = samples[-1]
     lines.append(json.dumps({"utc": last_when.isoformat(), "planets": last_planets}))
     return lines
+
+
+def _aligned(rows: list[tuple[str, ...]]) -> list[str]:
+    widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]))]
+    return [
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip()
+        for row in rows
+    ]
+
+
+def _format_ayanamsas(output_format: str) -> str:
+    if output_format == "json":
+        return json.dumps([
+            {"slug": item.slug, "name": item.name, "source": item.source, "kind": item.kind}
+            for item in SYSTEMS
+        ])
+    header = ("Slug", "Name", "Source", "Kind")
+    rows = [(item.slug, item.name, item.source, item.kind) for item in SYSTEMS]
+    return "\n".join(_aligned([header, *rows]))
 
 
 def _format_result(result: dict, output_format: str) -> str:
@@ -115,12 +136,7 @@ def _format_result(result: dict, output_format: str) -> str:
         return "\n".join(lines)
 
     header = ("Body", "Tropical", "Sidereal", "Speed", "Retrograde")
-    table = [header, *rows]
-    widths = [max(len(row[column]) for row in table) for column in range(len(header))]
-    lines += [
-        "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip()
-        for row in table
-    ]
+    lines += _aligned([header, *rows])
     return "\n".join(lines)
 
 
@@ -158,7 +174,16 @@ def main() -> None:
     )
     _add_planet_arguments(range_parser)
 
+    ayanamsas_parser = subparsers.add_parser("ayanamsas", help="list the available ayanamsas")
+    ayanamsas_parser.add_argument(
+        "--format", choices=AYANAMSA_FORMATS, default="table", help="Output format (default: table)"
+    )
+
     args = parser.parse_args(argv)
+
+    if args.command == "ayanamsas":
+        print(_format_ayanamsas(args.format))
+        return
 
     if args.command == "range":
         try:
@@ -181,10 +206,14 @@ def main() -> None:
         if args.command == "time":
             result["local_mean_sidereal_hours"] = local_mean_sidereal_time(jd, args.longitude)
             result["mean_obliquity_degrees"] = mean_obliquity(jd)
-        positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa)
+        positions = planetary_positions(
+            jd, node=args.node, ayanamsa=args.ayanamsa, civil=local
+        )
         if args.chart:
             add_sub_lords(positions["planets"])
-            result.update(chart_values(jd, args.latitude, args.longitude, args.ayanamsa))
+            result.update(
+                chart_values(jd, args.latitude, args.longitude, args.ayanamsa, civil=local)
+            )
         result.update(positions)
     except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
         parser.error(str(exc))

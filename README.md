@@ -74,8 +74,27 @@ ID and longitude is east-positive. For repeated local times, add `--fold 0`
 for the earlier occurrence or `--fold 1` for the later occurrence. Skipped
 times are rejected. The CLI approximates both UT1 and TT with UTC; it does not
 apply UT1 or ΔT corrections. Add `--node mean|true` (default `mean`) and
-`--ayanamsa old-kp|kp-new` (default `kp-new`) to choose the settings below. See
-the conventions below.
+`--ayanamsa NAME` (default `kp-new`; `ayanamsas` lists the names) to choose the
+settings below. See the conventions below.
+
+## Ayanamsas
+
+`python3 cli.py ayanamsas` lists every ayanamsa, with its slug, name, source,
+and kind. `--format json` gives the same list as JSON. Two sources are used:
+
+- `old-kp` and `kp-new` are Swiss Ephemeris sidereal modes.
+- The other ten are ported from KP-Qt (`ayanamsa.py`), in pure Python. They are
+  the KP closed forms (`kp-ayanamsa`, `kp-straight-line`,
+  `kp-straight-line-adjusted`), the zero-point precession systems (`lahiri`,
+  `bv-raman`, `fagan-bradley`, `yukteshwar`, `jn-bhasin`, `usha-shashi`), and
+  `nil-sayana` (tropical). KP-Qt's "User Defined" is not ported, because KP-Qt
+  has no implemented value for it.
+
+For the KP-Qt systems, the sidereal offset is the mean ayanamsa plus IAU 1980
+nutation in longitude. Nil Ayanamsa has offset 0. The KP closed forms use the
+local civil date and clock, so the CLI passes `--local` through; `range` uses
+each sample's UTC date. The golden values in `tests/fixtures/` are KP-Qt's own
+output, and the tests match them to 1e-9 degrees.
 
 ## Planetary positions
 
@@ -93,9 +112,11 @@ moon_sidereal = positions["planets"]["Moon"]["sidereal_longitude"]
 ```
 
 - `node` is `"mean"` (default) or `"true"`. Ketu is always opposite Rahu.
-- `ayanamsa` is `"kp-new"` (default, Swiss Ephemeris `SIDM_KRISHNAMURTI_VP291`)
-  or `"old-kp"` (`SIDM_KRISHNAMURTI`, the table value). They differ by about
-  1.2 arcminutes in 2006.
+- `ayanamsa` is any name from the `ayanamsas` list (see below). The default
+  `"kp-new"` uses Swiss Ephemeris `SIDM_KRISHNAMURTI_VP291`. `"old-kp"` uses
+  `SIDM_KRISHNAMURTI`, the table value. They differ by about 1.2 arcminutes in
+  2006. `planetary_positions` also takes `civil`, the local date and time, which
+  the KP closed-form ayanamsas need.
 - Sidereal longitude is tropical longitude minus the ayanamsa, in [0, 360).
 - `retrograde` is true when the daily speed is negative. The mean node is
   always retrograde. The true node oscillates around the mean and is direct on

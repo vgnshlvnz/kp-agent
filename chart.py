@@ -5,6 +5,7 @@ to sidereal with the same ayanamsa that planets.py uses.
 """
 
 import swisseph as swe
+from datetime import datetime
 
 from planets import ayanamsa_degrees
 
@@ -43,14 +44,18 @@ def _point(tropical_longitude: float, offset: float) -> dict:
 
 
 def chart_values(
-    jd_ut: float, latitude: float, longitude: float, ayanamsa: str = "kp-new"
+    jd_ut: float,
+    latitude: float,
+    longitude: float,
+    ayanamsa: str = "kp-new",
+    civil: datetime | None = None,
 ) -> dict:
     """Return the ascendant and 12 Placidus house cusps for a UT Julian day."""
     if not -MAX_PLACIDUS_LATITUDE <= latitude <= MAX_PLACIDUS_LATITUDE:
         raise ValueError("latitude must be between -66.5 and 66.5 for Placidus houses")
     if not -180 <= longitude <= 180:
         raise ValueError("longitude must be between -180 and 180")
-    offset = ayanamsa_degrees(jd_ut, ayanamsa)
+    offset = ayanamsa_degrees(jd_ut, ayanamsa, civil)
     cusps, ascmc = swe.houses(jd_ut, latitude, longitude, b"P")
     return {
         "ascendant": _point(ascmc[0], offset),
