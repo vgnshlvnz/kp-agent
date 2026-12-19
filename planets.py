@@ -10,6 +10,7 @@ import swisseph as swe
 from datetime import datetime
 
 from ayanamsa import DEFAULT_AYANAMSA, kp_qt_values, system
+from zodiac import lords_at
 
 
 _MOSHIER_MIN_JD = 625000.5
@@ -87,17 +88,19 @@ def planetary_positions(
     raw["Rahu"] = (rahu_longitude, rahu_speed)
     raw["Ketu"] = ((rahu_longitude + 180) % 360, rahu_speed)
 
+    planets = {}
+    for name, (longitude, speed) in raw.items():
+        sidereal = (longitude - offset) % 360
+        planets[name] = {
+            "tropical_longitude": longitude,
+            "sidereal_longitude": sidereal,
+            "speed": speed,
+            "retrograde": speed < 0,
+            **lords_at(sidereal),
+        }
     return {
         "node": node,
         "ayanamsa": ayanamsa,
         "ayanamsa_degrees": offset,
-        "planets": {
-            name: {
-                "tropical_longitude": longitude,
-                "sidereal_longitude": (longitude - offset) % 360,
-                "speed": speed,
-                "retrograde": speed < 0,
-            }
-            for name, (longitude, speed) in raw.items()
-        },
+        "planets": planets,
     }

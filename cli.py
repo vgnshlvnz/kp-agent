@@ -7,7 +7,7 @@ import sys
 from zoneinfo import ZoneInfoNotFoundError
 
 from ayanamsa import DEFAULT_AYANAMSA, SYSTEMS
-from chart import add_sub_lords, chart_values
+from chart import chart_values
 from datetimelocation import (
     local_mean_sidereal_time,
     local_to_utc,
@@ -15,11 +15,13 @@ from datetimelocation import (
     utc_to_julian_day,
 )
 from planets import NODE_BODIES, planetary_positions
+from zodiac import kp_table, lords_at
 
 
-SUBCOMMANDS = ("time", "planets", "range", "ayanamsas")
+SUBCOMMANDS = ("time", "planets", "range", "ayanamsas", "zodiac")
 FORMATS = ("json", "text", "table")
 AYANAMSA_FORMATS = ("table", "json")
+ZODIAC_FORMATS = ("table", "json")
 MAX_RANGE_SAMPLES = 10000
 
 
@@ -102,6 +104,34 @@ def _aligned(rows: list[tuple[str, ...]]) -> list[str]:
     ]
 
 
+def _dms(degrees: float) -> str:
+    seconds = round(degrees * 3600, 2)
+    whole, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    text = f"{int(secs):02d}" if secs == int(secs) else f"{secs:05.2f}"
+    return f"{int(whole)}°{int(minutes):02d}'{text}\""
+
+
+def _format_kp_table(output_format: str) -> str:
+    rows = kp_table()
+    if output_format == "json":
+        return json.dumps(rows)
+    header = ("No", "From", "To", "Sign", "Star", "Star lord", "Sub lord")
+    body = [
+        (str(row["no"]), _dms(row["from"]), _dms(row["to"]), row["sign"],
+         row["star"], row["star_lord"], row["sub_lord"])
+        for row in rows
+    ]
+    return "\n".join(_aligned([header, *body]))
+
+
+def _format_lookup(longitude: float, output_format: str) -> str:
+    result = {"longitude": longitude, **lords_at(longitude)}
+    if output_format == "json":
+        return json.dumps(result)
+    return "\n".join(_aligned([(key, str(value)) for key, value in result.items()]))
+
+
 def _format_ayanamsas(output_format: str) -> str:
     if output_format == "json":
         return json.dumps([
@@ -179,7 +209,28 @@ def main() -> None:
         "--format", choices=AYANAMSA_FORMATS, default="table", help="Output format (default: table)"
     )
 
+    zodiac_parser = subparsers.add_parser(
+        "zodiac", help="sign, star, and sub lords of a sidereal longitude"
+    )
+    zodiac_mode = zodiac_parser.add_mutually_exclusive_group(required=True)
+    zodiac_mode.add_argument("--longitude", type=float, help="Sidereal longitude in degrees")
+    zodiac_mode.add_argument("--table", action="store_true", help="Print the 249-row KP sub table")
+    zodiac_parser.add_argument(
+        "--format", choices=ZODIAC_FORMATS, default="table", help="Output format (default: table)"
+    )
+
     args = parser.parse_args(argv)
+
+    if args.command == "zodiac":
+        try:
+            output = (
+                _format_kp_table(args.format) if args.table
+                else _format_lookup(args.longitude, args.format)
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(output)
+        return
 
     if args.command == "ayanamsas":
         print(_format_ayanamsas(args.format))
@@ -210,7 +261,6 @@ def main() -> None:
             jd, node=args.node, ayanamsa=args.ayanamsa, civil=local
         )
         if args.chart:
-            add_sub_lords(positions["planets"])
             result.update(
                 chart_values(jd, args.latitude, args.longitude, args.ayanamsa, civil=local)
             )
