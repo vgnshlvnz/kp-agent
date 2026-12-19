@@ -29,6 +29,14 @@ positions described below:
 python3 cli.py --local 1981-06-01T12:00:00 --zone Asia/Kuala_Lumpur --longitude 101.6869
 ```
 
+The `time` subcommand is the default, so the form above still works. Use
+`planets` to print only the UTC, Julian day, and planet positions (it needs no
+`--longitude`):
+
+```sh
+python3 cli.py planets --local 1981-06-01T12:00:00 --zone Asia/Kuala_Lumpur
+```
+
 `--local` must be a timezone-naive ISO date and time; `--zone` is an IANA zone
 ID and longitude is east-positive. For repeated local times, add `--fold 0`
 for the earlier occurrence or `--fold 1` for the later occurrence. Skipped

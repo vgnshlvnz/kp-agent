@@ -105,6 +105,41 @@ class CliTests(unittest.TestCase):
         self.assertIn("invalid choice", result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_time_subcommand_matches_legacy_form(self):
+        args = (
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--longitude", "0",
+        )
+        legacy = run_cli(*args)
+        explicit = run_cli("time", *args)
+        self.assertEqual(legacy.returncode, 0, legacy.stderr)
+        self.assertEqual(explicit.returncode, 0, explicit.stderr)
+        self.assertEqual(json.loads(legacy.stdout), json.loads(explicit.stdout))
+
+    def test_planets_subcommand_omits_civil_time_fields(self):
+        result = run_cli(
+            "planets",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            list(json.loads(result.stdout)),
+            ["utc", "julian_day_utc", "node", "ayanamsa", "ayanamsa_degrees", "planets"],
+        )
+
+    def test_time_subcommand_requires_longitude(self):
+        result = run_cli("time", "--local", "2006-01-01T08:00:00", "--zone", "UTC")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--longitude", result.stderr)
+
+    def test_help_lists_subcommands(self):
+        result = run_cli("--help")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("planets", result.stdout)
+        self.assertIn("time", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
