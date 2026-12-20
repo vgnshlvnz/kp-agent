@@ -309,6 +309,59 @@ class CliTests(unittest.TestCase):
         self.assertNotIn("house_cusps", json.loads(result.stdout))
         self.assertNotIn("sub_lord", json.loads(result.stdout)["planets"]["Sun"])
 
+    def test_ayanamsas_lists_every_system(self):
+        result = run_cli("ayanamsas")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines[0].split(), ["Slug", "Name", "Source", "Kind"])
+        slugs = [line.split()[0] for line in lines[1:]]
+        self.assertEqual(len(slugs), 12)
+        self.assertIn("lahiri", slugs)
+        self.assertIn("kp-ayanamsa", slugs)
+
+    def test_ayanamsas_json_format(self):
+        result = run_cli("ayanamsas", "--format", "json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        systems = json.loads(result.stdout)
+        self.assertEqual(len(systems), 12)
+        lahiri = next(item for item in systems if item["slug"] == "lahiri")
+        self.assertEqual(lahiri["source"], "KP-Qt")
+        self.assertEqual(lahiri["kind"], "zero-point")
+
+    def test_kp_qt_ayanamsa_is_selectable(self):
+        result = run_cli(
+            "planets",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--ayanamsa", "lahiri",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["ayanamsa"], "lahiri")
+
+    def test_kp_closed_form_uses_local_clock(self):
+        values = []
+        for local in ("2025-06-01T08:00:00", "2025-06-01T20:00:00"):
+            result = run_cli(
+                "planets",
+                "--local", local,
+                "--zone", "Asia/Kuala_Lumpur",
+                "--ayanamsa", "kp-ayanamsa",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            values.append(json.loads(result.stdout)["ayanamsa_degrees"])
+        self.assertNotEqual(values[0], values[1])
+
+    def test_unknown_ayanamsa_is_rejected(self):
+        result = run_cli(
+            "planets",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "UTC",
+            "--ayanamsa", "not-a-system",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("invalid choice", result.stderr)
+        self.assertEqual(result.stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()

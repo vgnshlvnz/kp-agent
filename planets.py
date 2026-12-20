@@ -7,6 +7,9 @@ See README.md for the time-scale and ayanamsa conventions.
 """
 
 import swisseph as swe
+from datetime import datetime
+
+from ayanamsa import kp_qt_values, system
 
 
 _MOSHIER_MIN_JD = 625000.5
@@ -23,7 +26,7 @@ GRAHAS = (
     ("Saturn", swe.SATURN),
 )
 NODE_BODIES = {"mean": swe.MEAN_NODE, "true": swe.TRUE_NODE}
-AYANAMSAS = {"old-kp": swe.SIDM_KRISHNAMURTI, "kp-new": swe.SIDM_KRISHNAMURTI_VP291}
+SWISS_SIDMODES = {"old-kp": swe.SIDM_KRISHNAMURTI, "kp-new": swe.SIDM_KRISHNAMURTI_VP291}
 
 
 def _validate_moshier_julian_day(jd_ut: float) -> None:
@@ -31,17 +34,26 @@ def _validate_moshier_julian_day(jd_ut: float) -> None:
         raise ValueError("jd_ut is outside the Moshier planet range (years -3000 to 3000)")
 
 
-def ayanamsa_degrees(jd_ut: float, ayanamsa: str = "kp-new") -> float:
-    """Return the KP ayanamsa in degrees for a UT Julian day.
-
-    This sets the Swiss Ephemeris sidereal mode globally.
-    """
-    if ayanamsa not in AYANAMSAS:
-        raise ValueError("ayanamsa must be 'old-kp' or 'kp-new'")
+def _swiss_offset(jd_ut: float, ayanamsa: str) -> float:
     _validate_moshier_julian_day(jd_ut)
-    swe.set_sid_mode(AYANAMSAS[ayanamsa], 0, 0)
+    swe.set_sid_mode(SWISS_SIDMODES[ayanamsa], 0, 0)
     _, value = swe.get_ayanamsa_ex_ut(jd_ut, swe.FLG_MOSEPH)
     return value
+
+
+def ayanamsa_degrees(jd_ut: float, ayanamsa: str = "kp-new", civil: datetime | None = None) -> float:
+    """Return the sidereal offset in degrees for a UT Julian day.
+
+    old-kp and kp-new come from Swiss Ephemeris, which sets its sidereal mode
+    globally. Every other system is a KP-Qt formula. Its offset is mean ayanamsa
+    plus nutation. civil is the local date and time, required only by the KP
+    closed forms.
+    """
+    item = system(ayanamsa)
+    if item.source == "Swiss Ephemeris":
+        return _swiss_offset(jd_ut, ayanamsa)
+    _, offset = kp_qt_values(ayanamsa, jd_ut, civil)
+    return offset
 
 
 def _longitude_and_speed(jd_ut: float, body: int) -> tuple[float, float]:
@@ -50,17 +62,19 @@ def _longitude_and_speed(jd_ut: float, body: int) -> tuple[float, float]:
 
 
 def planetary_positions(
-    jd_ut: float, *, node: str = "mean", ayanamsa: str = "kp-new"
+    jd_ut: float, *, node: str = "mean", ayanamsa: str = "kp-new", civil: datetime | None = None
 ) -> dict:
     """Return tropical and sidereal longitudes, speed, and retrograde flags.
 
     The planets dict holds the seven grahas Sun to Saturn, then Rahu and Ketu.
     Ketu is opposite Rahu. Sidereal longitude is tropical minus the ayanamsa.
-    Retrograde means negative daily speed.
+    Retrograde means negative daily speed. civil is the local date and time,
+    needed for the KP closed-form ayanamsas.
     """
     if node not in NODE_BODIES:
         raise ValueError("node must be 'mean' or 'true'")
-    offset = ayanamsa_degrees(jd_ut, ayanamsa)
+    _validate_moshier_julian_day(jd_ut)
+    offset = ayanamsa_degrees(jd_ut, ayanamsa, civil)
 
     raw = {name: _longitude_and_speed(jd_ut, body) for name, body in GRAHAS}
     rahu_longitude, rahu_speed = _longitude_and_speed(jd_ut, NODE_BODIES[node])

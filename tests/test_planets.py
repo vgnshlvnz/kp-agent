@@ -101,7 +101,7 @@ class PlanetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "node"):
             planetary_positions(JD_2006, node="south")
         with self.assertRaisesRegex(ValueError, "ayanamsa"):
-            planetary_positions(JD_2006, ayanamsa="lahiri")
+            planetary_positions(JD_2006, ayanamsa="not-a-system")
         with self.assertRaisesRegex(ValueError, "Moshier"):
             planetary_positions(5373484.5)
         with self.assertRaisesRegex(ValueError, "Moshier"):
