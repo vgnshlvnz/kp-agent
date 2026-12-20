@@ -38,6 +38,11 @@ def chart_values(
         raise ValueError("longitude must be between -180 and 180")
     offset = ayanamsa_degrees(jd_ut, ayanamsa, civil)
     cusps, ascmc = swe.houses(jd_ut, latitude, longitude, b"P")
+    return chart_points(cusps, ascmc, offset)
+
+
+def chart_points(cusps: tuple, ascmc: tuple, offset: float) -> dict:
+    """Return Swiss Ephemeris cusps as the ascendant, MC, and house cusps, with lords."""
     return {
         "ascendant": _point(ascmc[0], offset),
         "mc": _point(ascmc[1], offset),

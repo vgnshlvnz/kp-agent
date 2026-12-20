@@ -1,3 +1,4 @@
+from fractions import Fraction
 import unittest
 
 import zodiac
@@ -23,6 +24,19 @@ class KpTableTests(unittest.TestCase):
         self.assertEqual(len(splits), 6)
         self.assertTrue(all(row["to"] % 30 == 0 for row in splits))
         self.assertEqual({row["sub_lord"] for row in splits}, {"Rahu", "Moon"})
+
+    def test_sub_start_is_the_exact_start_of_each_row(self):
+        self.assertEqual(zodiac.sub_start(1), 0)
+        self.assertEqual(zodiac.sub_start(2), Fraction(7, 9))
+        for row in zodiac.kp_table():
+            start = zodiac.sub_start(row["no"])
+            self.assertEqual(float(start), row["from"])
+            self.assertEqual(zodiac.lords_at(start)["sub_lord"], row["sub_lord"])
+
+    def test_sub_start_rejects_numbers_outside_the_table(self):
+        for number in (0, 250):
+            with self.assertRaisesRegex(ValueError, "between 1 and 249"):
+                zodiac.sub_start(number)
 
 
 class LookupTests(unittest.TestCase):

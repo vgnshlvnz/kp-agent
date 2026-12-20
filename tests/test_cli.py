@@ -605,5 +605,69 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--place", result.stderr)
 
+    def test_horary_gives_the_number_cusps_and_the_planets_of_the_moment(self):
+        moment = ("--local", "2026-12-20T10:11:00", "--zone", "Asia/Kuala_Lumpur")
+        result = run_cli("horary", "147", *moment, "--latitude", "3.139")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["number"], 147)
+        self.assertEqual(output["moment"], "2026-12-20T10:11:00+08:00")
+        self.assertEqual(output["node"], "mean")
+        self.assertEqual(output["ayanamsa"], "kp-straight-line-adjusted")
+        table = json.loads(run_cli("zodiac", "--table", "--format", "json").stdout)
+        row = table[146]
+        self.assertEqual(output["ascendant"]["sidereal_longitude"], row["from"])
+        self.assertEqual(output["ascendant"]["sub_lord"], row["sub_lord"])
+        self.assertEqual(len(output["house_cusps"]), 12)
+        planets = json.loads(run_cli("planets", *moment).stdout)["planets"]
+        for name, planet in output["planets"].items():
+            self.assertEqual(planet["sidereal_longitude"], planets[name]["sidereal_longitude"])
+            self.assertIn(planet["house"], range(1, 13))
+            self.assertIn("houses_owned", planet)
+
+    def test_horary_does_not_use_the_geographic_longitude(self):
+        args = ("horary", "62", "--local", "2026-12-20T10:11:00", "--zone", "Asia/Kuala_Lumpur")
+        without = run_cli(*args, "--latitude", "3.139")
+        east = run_cli(*args, "--latitude", "3.139", "--longitude", "101.6869")
+        west = run_cli(*args, "--latitude", "3.139", "--longitude", "-74")
+        self.assertEqual(without.returncode, 0, without.stderr)
+        self.assertEqual(without.stdout, east.stdout)
+        self.assertEqual(without.stdout, west.stdout)
+
+    def test_horary_rejects_a_number_outside_the_table_and_a_missing_latitude(self):
+        moment = ("--local", "2026-12-20T10:11:00", "--zone", "Asia/Kuala_Lumpur")
+        result = run_cli("horary", "250", *moment, "--latitude", "3.139")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("between 1 and 249", result.stderr)
+        result = run_cli("horary", "147", *moment)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--latitude and --zone", result.stderr)
+
+    def test_horary_option_swaps_the_cusps_for_significators_and_relations(self):
+        moment = ("--local", "2026-12-20T10:11:00", "--zone", "Asia/Kuala_Lumpur", "--latitude", "3.139")
+        chart = json.loads(run_cli("horary", "147", *moment).stdout)
+        result = run_cli("significators", *moment, "--horary", "147", "--format", "json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        summary = json.loads(result.stdout)
+        for cusp in chart["house_cusps"]:
+            house = str(cusp["house"])
+            self.assertEqual(summary["cusps"][house]["sub_lord"], cusp["sub_lord"])
+            self.assertEqual(summary["houses"][house]["owner"], cusp["sign_lord"])
+        for name, planet in chart["planets"].items():
+            self.assertEqual(summary["planets"][name]["occupies"], [planet["house"]])
+
+        natal = json.loads(
+            run_cli("significators", *moment, "--longitude", "101.6869", "--format", "json").stdout
+        )
+        self.assertNotEqual(summary["cusps"], natal["cusps"])
+
+        result = run_cli("relations", *moment, "--horary", "147")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        houses = {name: planet["house"] for name, planet in chart["planets"].items()}
+        for link in json.loads(result.stdout)["aspects"]:
+            distance = (houses[link["to"]] - houses[link["from"]]) % 12 + 1
+            self.assertEqual(link["house_distance"], distance)
+
+
 if __name__ == "__main__":
     unittest.main()
