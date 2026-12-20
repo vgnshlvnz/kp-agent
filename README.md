@@ -37,6 +37,13 @@ The `time` subcommand is the default, so the form above still works. Use
 python3 cli.py planets --local 1981-06-01T12:00:00 --zone Asia/Kuala_Lumpur
 ```
 
+`--format json` (default), `text`, or `table` changes how the result prints.
+`text` gives one line per body and `table` gives an aligned table:
+
+```sh
+python3 cli.py planets --local 1981-06-01T12:00:00 --zone Asia/Kuala_Lumpur --format table
+```
+
 `--local` must be a timezone-naive ISO date and time; `--zone` is an IANA zone
 ID and longitude is east-positive. For repeated local times, add `--fold 0`
 for the earlier occurrence or `--fold 1` for the later occurrence. Skipped

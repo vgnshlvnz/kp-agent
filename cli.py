@@ -16,6 +16,7 @@ from planets import AYANAMSAS, NODE_BODIES, planetary_positions
 
 
 SUBCOMMANDS = ("time", "planets")
+FORMATS = ("json", "text", "table")
 
 
 def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
@@ -29,6 +30,41 @@ def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
         "--ayanamsa", choices=tuple(AYANAMSAS), default="kp-new",
         help="KP ayanamsa (default: kp-new)",
     )
+    parser.add_argument(
+        "--format", choices=FORMATS, default="json", help="Output format (default: json)"
+    )
+
+
+def _format_result(result: dict, output_format: str) -> str:
+    if output_format == "json":
+        return json.dumps(result)
+
+    lines = [f"{key}: {value}" for key, value in result.items() if key != "planets"]
+    rows = [
+        (
+            name,
+            f"{planet['tropical_longitude']:.5f}",
+            f"{planet['sidereal_longitude']:.5f}",
+            f"{planet['speed']:.5f}",
+            "yes" if planet["retrograde"] else "no",
+        )
+        for name, planet in result["planets"].items()
+    ]
+    if output_format == "text":
+        lines += [
+            f"{name}: tropical {tropical}, sidereal {sidereal}, speed {speed}, retrograde {retro}"
+            for name, tropical, sidereal, speed, retro in rows
+        ]
+        return "\n".join(lines)
+
+    header = ("Body", "Tropical", "Sidereal", "Speed", "Retrograde")
+    table = [header, *rows]
+    widths = [max(len(row[column]) for row in table) for column in range(len(header))]
+    lines += [
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip()
+        for row in table
+    ]
+    return "\n".join(lines)
 
 
 def main() -> None:
@@ -62,7 +98,7 @@ def main() -> None:
     except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
         parser.error(str(exc))
 
-    print(json.dumps(result))
+    print(_format_result(result, args.format))
 
 
 if __name__ == "__main__":

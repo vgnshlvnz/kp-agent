@@ -140,6 +140,60 @@ class CliTests(unittest.TestCase):
         self.assertIn("planets", result.stdout)
         self.assertIn("time", result.stdout)
 
+    def test_text_format_lists_each_body(self):
+        result = run_cli(
+            "planets",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--format", "text",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        bodies = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
+        for body in bodies:
+            with self.subTest(body=body):
+                matches = [line for line in lines if line.startswith(f"{body}: tropical ")]
+                self.assertEqual(len(matches), 1)
+        self.assertIn("ayanamsa: kp-new", lines)
+
+    def test_table_format_has_header_and_one_row_per_body(self):
+        result = run_cli(
+            "planets",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--format", "table",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        header = lines.index(next(line for line in lines if line.startswith("Body")))
+        rows = lines[header + 1:]
+        self.assertEqual(
+            [row.split()[0] for row in rows],
+            ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"],
+        )
+        self.assertEqual(
+            lines[header].split(), ["Body", "Tropical", "Sidereal", "Speed", "Retrograde"]
+        )
+
+    def test_json_is_the_default_format(self):
+        result = run_cli(
+            "planets",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "Asia/Kuala_Lumpur",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["node"], "mean")
+
+    def test_invalid_format_is_rejected(self):
+        result = run_cli(
+            "planets",
+            "--local", "2006-01-01T08:00:00",
+            "--zone", "UTC",
+            "--format", "xml",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("invalid choice", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
