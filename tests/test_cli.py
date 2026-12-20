@@ -299,15 +299,49 @@ class CliTests(unittest.TestCase):
         self.assertIn("latitude", result.stderr)
         self.assertEqual(result.stdout, "")
 
-    def test_without_chart_output_has_no_cusps(self):
+    def test_without_chart_there_are_no_cusps_but_planets_carry_lords(self):
         result = run_cli(
             "planets",
             "--local", "2006-01-01T08:00:00",
             "--zone", "UTC",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("house_cusps", json.loads(result.stdout))
-        self.assertNotIn("sub_lord", json.loads(result.stdout)["planets"]["Sun"])
+        output = json.loads(result.stdout)
+        self.assertNotIn("house_cusps", output)
+        sun = output["planets"]["Sun"]
+        self.assertEqual(sun["sign"], "Sagittarius")
+        self.assertIn("sub_sub_lord", sun)
+
+    def test_zodiac_lookup(self):
+        result = run_cli("zodiac", "--longitude", "307.63", "--format", "json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["sign"], "Aquarius")
+        self.assertEqual(output["sign_lord"], "Saturn")
+        self.assertEqual(output["star"], "Shatabhisha")
+        self.assertEqual(output["sub_lord"], "Rahu")
+        self.assertEqual(output["sub_sub_lord"], "Mercury")
+
+    def test_zodiac_table_has_249_rows(self):
+        result = run_cli("zodiac", "--table", "--format", "json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = json.loads(result.stdout)
+        self.assertEqual(len(rows), 249)
+        self.assertEqual(rows[0]["sub_lord"], "Ketu")
+        self.assertEqual(rows[-1]["to"], 360.0)
+
+    def test_zodiac_table_text_layout(self):
+        result = run_cli("zodiac", "--table")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), 250)
+        self.assertEqual(lines[0].split()[0], "No")
+        self.assertIn("0°00'00\"", lines[1])
+
+    def test_zodiac_needs_longitude_or_table(self):
+        result = run_cli("zodiac")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("required", result.stderr)
 
     def test_ayanamsas_lists_every_system(self):
         result = run_cli("ayanamsas")

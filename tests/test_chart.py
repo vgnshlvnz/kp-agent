@@ -2,7 +2,8 @@ import unittest
 
 import swisseph as swe
 
-from chart import SUB_LORD_ORDER, SUB_LORD_YEARS, chart_values, sub_lord
+from chart import chart_values
+from zodiac import VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS, lords_at
 from planets import ayanamsa_degrees
 
 
@@ -10,12 +11,16 @@ JD_2006 = 2453736.5  # 2006-01-01 00:00 UT
 NAKSHATRA_SPAN = 360 / 27
 
 
+def sub_lord(longitude):
+    return lords_at(longitude)["sub_lord"]
+
+
 class SubLordTests(unittest.TestCase):
     def test_each_nakshatra_starts_with_its_own_lord(self):
         for nakshatra in range(27):
             with self.subTest(nakshatra=nakshatra):
                 longitude = nakshatra * NAKSHATRA_SPAN + 0.001
-                self.assertEqual(sub_lord(longitude), SUB_LORD_ORDER[nakshatra % 9])
+                self.assertEqual(sub_lord(longitude), VIMSHOTTARI_ORDER[nakshatra % 9])
 
     def test_sub_boundaries_in_the_first_nakshatra(self):
         # Ketu 7, Venus 20, Sun 6 years out of 120: boundaries at 3.0 and 3.6667 degrees
@@ -27,11 +32,11 @@ class SubLordTests(unittest.TestCase):
         self.assertEqual(sub_lord(3.7), "Moon")
 
     def test_proportions_sum_to_120_years(self):
-        self.assertEqual(sum(SUB_LORD_YEARS.values()), 120)
+        self.assertEqual(sum(VIMSHOTTARI_YEARS.values()), 120)
 
     def test_every_lord_appears_across_the_circle(self):
         seen = {sub_lord(step / 100) for step in range(36000)}
-        self.assertEqual(seen, set(SUB_LORD_ORDER))
+        self.assertEqual(seen, set(VIMSHOTTARI_ORDER))
 
     def test_wraps_at_360_degrees(self):
         self.assertEqual(sub_lord(360.001), sub_lord(0.001))

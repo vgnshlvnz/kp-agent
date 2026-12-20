@@ -96,6 +96,33 @@ local civil date and clock, so the CLI passes `--local` through; `range` uses
 each sample's UTC date. The golden values in `tests/fixtures/` are KP-Qt's own
 output, and the tests match them to 1e-9 degrees.
 
+## Zodiac division
+
+`zodiac.py` gives the KP lookup for a sidereal longitude. The sign is 30° long,
+and the star (nakshatra) is 13°20'. Stars follow the Vimshottari order from Ketu,
+so star lord = `VIMSHOTTARI_ORDER[star % 9]`. Each star is divided into nine subs
+in proportion to dasha years (sub span = 13°20' × years ÷ 120). Each sub is
+divided the same way for sub-sub lords, starting from the sub lord.
+
+```sh
+python3 cli.py zodiac --longitude 307.63            # one lookup
+python3 cli.py zodiac --table --format json         # the 249-row sub table
+```
+
+Sign lords: Aries Mars, Taurus Venus, Gemini Mercury, Cancer Moon, Leo Sun,
+Virgo Mercury, Libra Venus, Scorpio Mars, Sagittarius Jupiter, Capricorn Saturn,
+Aquarius Saturn, Pisces Jupiter.
+
+- The 249 table is 243 subs plus 6 that cross a sign boundary and are split in two
+  (Rahu three times, Moon three times). Both halves keep the same sub lord, so the
+  split does not change any lookup.
+- Boundaries are exact. Longitude is taken mod 360, and each span is half-open
+  (start included, end excluded). The arithmetic uses KP-Qt's integer grid of
+  9 × 120³ units per degree, so there is no float tolerance. 360.0 gives 0° Aries.
+- `planets` output carries these lord fields for every planet. `--chart` also adds
+  them to the ascendant and cusps. Names are English, and nakshatra names use the
+  common spelling.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a
