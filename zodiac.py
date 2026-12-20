@@ -61,7 +61,7 @@ def star_fraction(sidereal_longitude: float) -> Fraction:
     return Fraction(units % STAR_UNITS, STAR_UNITS)
 
 
-def lords_at(sidereal_longitude: float) -> dict:
+def lords_at(sidereal_longitude: float | Fraction) -> dict:
     """Return the sign, star, sub, and sub-sub lords of a sidereal longitude."""
     units = math.floor(Fraction(sidereal_longitude) % 360 * UNITS_PER_DEGREE)
     sign = units // SIGN_UNITS
@@ -79,27 +79,39 @@ def lords_at(sidereal_longitude: float) -> dict:
     }
 
 
-def kp_table() -> list[dict]:
-    """Return the 249 sub rows: 243 subs, with the 6 that cross a sign split in two."""
-    rows = []
+def _sub_pieces() -> list[tuple[int, int, int, str]]:
+    """Return (start, end, star, sub lord) for the 249 sub rows, in grid units."""
+    pieces = []
     for star in range(27):
-        star_lord = VIMSHOTTARI_ORDER[star % 9]
-        first = VIMSHOTTARI_ORDER.index(star_lord)
         position = star * STAR_UNITS
         for offset in range(9):
-            sub_lord = VIMSHOTTARI_ORDER[(first + offset) % 9]
+            sub_lord = VIMSHOTTARI_ORDER[(star + offset) % 9]
             end = position + VIMSHOTTARI_YEARS[sub_lord] * (STAR_UNITS // 120)
             while position < end:
-                sign_end = (position // SIGN_UNITS + 1) * SIGN_UNITS
-                piece_end = min(end, sign_end)
-                rows.append({
-                    "no": len(rows) + 1,
-                    "from": position / UNITS_PER_DEGREE,
-                    "to": piece_end / UNITS_PER_DEGREE,
-                    "sign": SIGNS[position // SIGN_UNITS],
-                    "star": STAR_NAMES[star],
-                    "star_lord": star_lord,
-                    "sub_lord": sub_lord,
-                })
+                piece_end = min(end, (position // SIGN_UNITS + 1) * SIGN_UNITS)
+                pieces.append((position, piece_end, star, sub_lord))
                 position = piece_end
-    return rows
+    return pieces
+
+
+def kp_table() -> list[dict]:
+    """Return the 249 sub rows: 243 subs, with the 6 that cross a sign split in two."""
+    return [
+        {
+            "no": number,
+            "from": start / UNITS_PER_DEGREE,
+            "to": end / UNITS_PER_DEGREE,
+            "sign": SIGNS[start // SIGN_UNITS],
+            "star": STAR_NAMES[star],
+            "star_lord": VIMSHOTTARI_ORDER[star % 9],
+            "sub_lord": sub_lord,
+        }
+        for number, (start, end, star, sub_lord) in enumerate(_sub_pieces(), start=1)
+    ]
+
+
+def sub_start(number: int) -> Fraction:
+    """Return the exact starting longitude of row `number` (1-249) of the KP sub table."""
+    if not 1 <= number <= 249:
+        raise ValueError("number must be between 1 and 249")
+    return Fraction(_sub_pieces()[number - 1][0], UNITS_PER_DEGREE)

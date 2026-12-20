@@ -247,6 +247,38 @@ python3 cli.py ruling ... --sub        # also the sub lords of the Lagna and the
 - **Node agents**: Rahu or Ketu is an agent when it shares a sign with a ruling planet. A node
   that is already a ruling planet is not listed twice.
 
+## Horary
+
+`horary.py` gives the horary (prashna) chart for a number from 1 to 249. It takes the
+moment of judgement and the astrologer's latitude (`--place NAME`, or `--latitude` with
+`--zone`).
+
+```sh
+python3 cli.py horary 147 --local 2026-12-20T10:11:00 --zone Asia/Kuala_Lumpur --latitude 3.139
+python3 cli.py significators --horary 147 --local 2026-12-20T10:11:00 --place Setapak
+python3 cli.py relations --horary 147 --local 2026-12-20T10:11:00 --place Setapak
+```
+
+- **Ascendant**: the number is a row of the 249 sub table (`zodiac --table`), and the start
+  of that row is the sidereal ascendant. It is exact, so the ascendant's sign, star, and
+  sub lords are that row's. The sub-sub lord is the sub lord, because the point is where
+  the sub begins. The six rows that begin at a sign boundary (23, 63, 106, 146, 189, 229)
+  are the second halves of split subs, so they start partway through a sub and their
+  sub-sub lord differs.
+- **Other cusps**: the ascendant plus the ayanamsa of the moment is the tropical ascendant.
+  The cusps are the Placidus cusps at the latitude when that degree is rising, with the
+  true obliquity of the moment. The geographic longitude is not used, so `--longitude` is
+  optional and does not change the result.
+- **Planets** are those of the moment of judgement. `horary` gives the number, the moment,
+  the ascendant, MC, and cusps, and each planet with its `house` and `houses_owned` on
+  the horary cusps.
+- **Levels 5 and 6**: `--horary N` on `relations` and `significators` uses the horary
+  cusps in place of the cusps of the moment.
+- **Levels 7 and 8**: `dasha`, `running`, and `ruling` need only the moment, so they are
+  run as usual. The ruling planets use the Lagna that is rising at the moment and place,
+  not the horary ascendant.
+- The latitude must be within ±66.5°, as for any Placidus chart.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a

@@ -15,6 +15,7 @@ from datetimelocation import (
     mean_obliquity,
     utc_to_julian_day,
 )
+from horary import horary_chart
 from places import find_place
 from ruling import day_of, ruling_planets, sunrise_jd
 from planets import NODE_BODIES, planetary_positions
@@ -26,7 +27,7 @@ from zodiac import kp_table, lords_at
 
 SUBCOMMANDS = (
     "time", "planets", "range", "ayanamsas", "zodiac", "relations", "significators", "place",
-    "dasha", "running", "sunrise", "ruling",
+    "dasha", "running", "sunrise", "ruling", "horary",
 )
 FORMATS = ("json", "text", "table")
 AYANAMSA_FORMATS = ("table", "json")
@@ -65,7 +66,16 @@ def _add_placement_arguments(parser: argparse.ArgumentParser) -> None:
     _add_planet_arguments(parser)
 
 
-def _location(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[float, float, str]:
+def _add_horary_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--horary", type=int, metavar="N",
+        help="Use the cusps of horary number N (1-249) in place of the cusps of the moment",
+    )
+
+
+def _location(
+    args: argparse.Namespace, parser: argparse.ArgumentParser, needs_longitude: bool = True
+) -> tuple[float, float | None, str]:
     if args.place:
         try:
             place = find_place(args.place, args.country)
@@ -74,22 +84,36 @@ def _location(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tupl
         return place["latitude"], place["longitude"], args.zone or place["timezone"]
     if args.country:
         parser.error("--country needs --place")
-    if args.latitude is None or args.longitude is None or args.zone is None:
-        parser.error("give --place, or --latitude, --longitude and --zone")
+    wanted = "--latitude, --longitude and --zone" if needs_longitude else "--latitude and --zone"
+    if args.latitude is None or args.zone is None or (needs_longitude and args.longitude is None):
+        parser.error(f"give --place, or {wanted}")
     return args.latitude, args.longitude, args.zone
 
 
-def _placed_planets(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[dict, list[dict]]:
-    latitude, longitude, zone = _location(args, parser)
+def _placed_chart(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[str, dict, dict]:
+    """Return the moment, the positions, and the chart, with each planet placed in a house.
+
+    With a horary number the cusps are that number's, and the longitude is not needed.
+    """
+    horary = getattr(args, "horary", None)
+    latitude, longitude, zone = _location(args, parser, needs_longitude=horary is None)
     try:
         local = datetime.fromisoformat(args.local)
         utc = local_to_utc(local, zone, fold=args.fold)
         jd = utc_to_julian_day(utc)
         positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa, civil=local)
-        chart = chart_values(jd, latitude, longitude, args.ayanamsa, civil=local)
+        if horary is None:
+            chart = chart_values(jd, latitude, longitude, args.ayanamsa, civil=local)
+        else:
+            chart = horary_chart(horary, jd, latitude, args.ayanamsa, civil=local)
     except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
         parser.error(str(exc))
     add_houses(positions["planets"], chart["house_cusps"])
+    return _iso(jd, zone), positions, chart
+
+
+def _placed_planets(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[dict, list[dict]]:
+    _, positions, chart = _placed_chart(args, parser)
     return positions["planets"], chart["house_cusps"]
 
 
@@ -331,6 +355,7 @@ def main() -> None:
         "relations", help="conjunctions, aspects, and Rahu/Ketu agents"
     )
     _add_placement_arguments(relations_parser)
+    _add_horary_option(relations_parser)
 
     place_parser = subparsers.add_parser("place", help="look up a place's coordinates and time zone")
     place_parser.add_argument("name", help="Place name, for example Setapak")
@@ -340,6 +365,7 @@ def main() -> None:
         "significators", help="planet view, house grades A-D, and cuspal signification"
     )
     _add_placement_arguments(significators_parser)
+    _add_horary_option(significators_parser)
     significators_parser.add_argument(
         "--format", choices=("text", "json"), default="text", help="Output format (default: text)"
     )
@@ -370,7 +396,18 @@ def main() -> None:
         "--sub", action="store_true", help="Also list the sub lords of the Lagna and the Moon"
     )
 
+    horary_parser = subparsers.add_parser(
+        "horary", help="horary (prashna) chart: cusps from a number, planets of the moment"
+    )
+    horary_parser.add_argument("horary", type=int, metavar="number", help="Horary number, 1 to 249")
+    _add_placement_arguments(horary_parser)
+
     args = parser.parse_args(argv)
+
+    if args.command == "horary":
+        moment, positions, chart = _placed_chart(args, parser)
+        print(json.dumps({"number": args.horary, "moment": moment, **chart, **positions}))
+        return
 
     if args.command == "dasha":
         birth_jd, moon = _birth_moon(args, parser)
