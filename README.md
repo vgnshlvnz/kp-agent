@@ -74,7 +74,7 @@ ID and longitude is east-positive. For repeated local times, add `--fold 0`
 for the earlier occurrence or `--fold 1` for the later occurrence. Skipped
 times are rejected. The CLI approximates both UT1 and TT with UTC; it does not
 apply UT1 or ΔT corrections. Add `--node mean|true` (default `mean`) and
-`--ayanamsa NAME` (default `kp-new`; `ayanamsas` lists the names) to choose the
+`--ayanamsa NAME` (default `kp-straight-line-adjusted`; `ayanamsas` lists the names) to choose the
 settings below. See the conventions below.
 
 ## Ayanamsas
@@ -112,11 +112,12 @@ moon_sidereal = positions["planets"]["Moon"]["sidereal_longitude"]
 ```
 
 - `node` is `"mean"` (default) or `"true"`. Ketu is always opposite Rahu.
-- `ayanamsa` is any name from the `ayanamsas` list (see below). The default
-  `"kp-new"` uses Swiss Ephemeris `SIDM_KRISHNAMURTI_VP291`. `"old-kp"` uses
-  `SIDM_KRISHNAMURTI`, the table value. They differ by about 1.2 arcminutes in
-  2006. `planetary_positions` also takes `civil`, the local date and time, which
-  the KP closed-form ayanamsas need.
+- `ayanamsa` is any name from the `ayanamsas` list (see below). The default,
+  `"kp-straight-line-adjusted"`, is KP-Qt's recorded decision. `"kp-new"` uses
+  Swiss Ephemeris `SIDM_KRISHNAMURTI_VP291`. `"old-kp"` uses
+  `SIDM_KRISHNAMURTI`, the table value. `planetary_positions` also takes
+  `civil`, the local date and time, which the KP closed-form ayanamsas use.
+  Without `civil` they use the UT calendar date and time of `jd_ut`.
 - Sidereal longitude is tropical longitude minus the ayanamsa, in [0, 360).
 - `retrograde` is true when the daily speed is negative. The mean node is
   always retrograde. The true node oscillates around the mean and is direct on

@@ -6,7 +6,7 @@ import json
 import sys
 from zoneinfo import ZoneInfoNotFoundError
 
-from ayanamsa import SYSTEMS
+from ayanamsa import DEFAULT_AYANAMSA, SYSTEMS
 from chart import add_sub_lords, chart_values
 from datetimelocation import (
     local_mean_sidereal_time,
@@ -38,8 +38,8 @@ def _add_planet_arguments(parser: argparse.ArgumentParser) -> None:
         "--node", choices=tuple(NODE_BODIES), default="mean", help="Rahu/Ketu node (default: mean)"
     )
     parser.add_argument(
-        "--ayanamsa", choices=tuple(s.slug for s in SYSTEMS), default="kp-new",
-        help="Ayanamsa (default: kp-new; see the ayanamsas command)",
+        "--ayanamsa", choices=tuple(s.slug for s in SYSTEMS), default=DEFAULT_AYANAMSA,
+        help=f"Ayanamsa (default: {DEFAULT_AYANAMSA}; see the ayanamsas command)",
     )
 
 

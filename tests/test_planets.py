@@ -105,7 +105,7 @@ class PlanetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Moshier"):
             planetary_positions(5373484.5)
         with self.assertRaisesRegex(ValueError, "Moshier"):
-            ayanamsa_degrees(float("nan"))
+            ayanamsa_degrees(float("nan"), "kp-new")
 
 
 if __name__ == "__main__":

@@ -29,5 +29,6 @@ Attribution:
 
 - Match the existing style: type hints, short docstrings, no heavy comments.
 - Keep `datetimelocation.py` stdlib-only. Planet code goes in `planets.py`.
-- Ayanamsa and node defaults (`kp-new`, `mean`) are settings. Change them only
-  when asked.
+- Node default is `mean`. The ayanamsa default is `kp-straight-line-adjusted`,
+  which is KP-Qt's recorded decision (KP-Qt `CLAUDE.md`, "Variant decisions",
+  2026-11-17). Both are settings. Change them only when asked.
