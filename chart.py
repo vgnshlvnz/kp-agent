@@ -48,6 +48,55 @@ def chart_values(
     }
 
 
+def _armc_for_ascendant(ascendant: float, latitude: float, obliquity: float) -> float:
+    """Return the ARMC whose Placidus ascendant is the given tropical longitude.
+
+    The ascendant rises with the ARMC, so bisection over one turn finds the root.
+    """
+    def asc_at(armc: float) -> float:
+        return swe.houses_armc(armc, latitude, obliquity, b"P")[1][0]
+
+    low, high = 0.0, 360.0
+    for _ in range(200):
+        mid = (low + high) / 2
+        error = (asc_at(mid) - ascendant + 180) % 360 - 180
+        if error > 0:
+            high = mid
+        else:
+            low = mid
+    return (low + high) / 2
+
+
+def horary_chart_values(
+    sidereal_ascendant: float,
+    latitude: float,
+    jd_ut: float,
+    ayanamsa: str = DEFAULT_AYANAMSA,
+    civil: datetime | None = None,
+) -> dict:
+    """Return the ascendant and Placidus cusps for a horary ascendant given as a sidereal longitude.
+
+    The ascendant is fixed by the sidereal longitude. The cusps are derived from it
+    at the given latitude, with the obliquity of the moment of judgement.
+    """
+    if not -MAX_PLACIDUS_LATITUDE <= latitude <= MAX_PLACIDUS_LATITUDE:
+        raise ValueError("latitude must be between -66.5 and 66.5 for Placidus houses")
+    offset = ayanamsa_degrees(jd_ut, ayanamsa, civil)
+    tropical_ascendant = (sidereal_ascendant + offset) % 360
+    obliquity = swe.calc_ut(jd_ut, swe.ECL_NUT)[0][0]
+    armc = _armc_for_ascendant(tropical_ascendant, latitude, obliquity)
+    cusps, ascmc = swe.houses_armc(armc, latitude, obliquity, b"P")
+    cusps = (tropical_ascendant, *cusps[1:])
+    return {
+        "ascendant": _point(tropical_ascendant, offset),
+        "mc": _point(ascmc[1], offset),
+        "house_cusps": [
+            {"house": house, **_point(cusp, offset)}
+            for house, cusp in enumerate(cusps, start=1)
+        ],
+    }
+
+
 def house_of(sidereal_longitude: float, house_cusps: list[dict]) -> int:
     """Return the house (1-12) that holds a sidereal longitude.
 

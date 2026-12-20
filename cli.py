@@ -7,7 +7,7 @@ import sys
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ayanamsa import DEFAULT_AYANAMSA, SYSTEMS
-from chart import add_houses, chart_values
+from chart import add_houses, chart_values, horary_chart_values
 from datetimelocation import (
     julian_day_to_utc,
     local_mean_sidereal_time,
@@ -21,7 +21,7 @@ from planets import NODE_BODIES, planetary_positions
 from relations import summarize as relations_summary
 from timing import LIFETIME_YEARS, YEAR_DAYS, balance_at_birth, periods, running
 from significators import GRADE_LEGEND, PLANET_VIEW_LABELS, summarize as significator_summary
-from zodiac import kp_table, lords_at
+from zodiac import kp_table, lords_at, sub_start
 
 
 SUBCOMMANDS = (
@@ -62,6 +62,10 @@ def _add_placement_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--zone", help="IANA time-zone ID (default: the place's zone)")
     parser.add_argument("--latitude", type=float, help="Latitude in degrees, north positive")
     parser.add_argument("--longitude", type=float, help="Longitude in degrees, east positive")
+    parser.add_argument(
+        "--prashna", type=int, metavar="N",
+        help="Horary chart: the KP sub number 1-249 gives the ascendant (needs a latitude)",
+    )
     _add_planet_arguments(parser)
 
 
@@ -79,6 +83,20 @@ def _location(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tupl
     return args.latitude, args.longitude, args.zone
 
 
+def _chart(
+    args: argparse.Namespace, jd: float, latitude: float, longitude: float,
+    local: datetime, parser: argparse.ArgumentParser,
+) -> dict:
+    """Return the chart for the moment, or the horary chart when --prashna is given."""
+    if args.prashna is None:
+        return chart_values(jd, latitude, longitude, args.ayanamsa, civil=local)
+    try:
+        ascendant = sub_start(args.prashna)
+    except ValueError as exc:
+        parser.error(str(exc))
+    return horary_chart_values(ascendant, latitude, jd, args.ayanamsa, civil=local)
+
+
 def _placed_planets(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[dict, list[dict]]:
     latitude, longitude, zone = _location(args, parser)
     try:
@@ -86,7 +104,7 @@ def _placed_planets(args: argparse.Namespace, parser: argparse.ArgumentParser) -
         utc = local_to_utc(local, zone, fold=args.fold)
         jd = utc_to_julian_day(utc)
         positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa, civil=local)
-        chart = chart_values(jd, latitude, longitude, args.ayanamsa, civil=local)
+        chart = _chart(args, jd, latitude, longitude, local, parser)
     except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
         parser.error(str(exc))
     add_houses(positions["planets"], chart["house_cusps"])
@@ -424,7 +442,7 @@ def main() -> None:
             utc = local_to_utc(moment, zone, fold=args.fold)
             jd = utc_to_julian_day(utc)
             positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa, civil=moment)
-            chart = chart_values(jd, latitude, longitude, args.ayanamsa, civil=moment)
+            chart = _chart(args, jd, latitude, longitude, moment, parser)
             day_lord, day_start = day_of(moment, zone, latitude, longitude)
         except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
             parser.error(str(exc))

@@ -79,6 +79,13 @@ def lords_at(sidereal_longitude: float) -> dict:
     }
 
 
+def sub_start(number: int) -> float:
+    """Return the sidereal start longitude of the KP sub with the given table number (1-249)."""
+    if not 1 <= number <= 249:
+        raise ValueError("sub number must be between 1 and 249")
+    return kp_table()[number - 1]["from"]
+
+
 def kp_table() -> list[dict]:
     """Return the 249 sub rows: 243 subs, with the 6 that cross a sign split in two."""
     rows = []

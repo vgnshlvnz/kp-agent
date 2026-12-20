@@ -319,6 +319,35 @@ class CliTests(unittest.TestCase):
         self.assertIn("latitude", result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_prashna_sets_the_ascendant_to_the_sub_start(self):
+        result = run_cli(
+            "significators",
+            "--local", "2024-06-01T10:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--latitude", "3.207",
+            "--longitude", "101.727",
+            "--prashna", "1",
+            "--format", "json",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["cusps"]["1"]["sub_lord"], "Ketu")
+
+    def test_prashna_outside_1_to_249_is_rejected(self):
+        for number in ("0", "250"):
+            with self.subTest(number=number):
+                result = run_cli(
+                    "ruling",
+                    "--local", "2024-06-01T10:00",
+                    "--zone", "Asia/Kuala_Lumpur",
+                    "--latitude", "3.207",
+                    "--longitude", "101.727",
+                    "--prashna", number,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("1 and 249", result.stderr)
+                self.assertEqual(result.stdout, "")
+
     def test_without_chart_there_are_no_cusps_but_planets_carry_lords(self):
         result = run_cli(
             "planets",

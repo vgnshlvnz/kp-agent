@@ -171,6 +171,16 @@ python3 cli.py significators --local 1992-03-11T06:13:30 --zone Asia/Kuala_Lumpu
 python3 cli.py significators ... --format json  # structured output
 ```
 
+For a horary (prashna) chart, `--prashna N` (1 to 249) replaces the ascendant with the
+start longitude of KP sub N. The cusps are Placidus from that ascendant at the given
+latitude, and the planets are still taken for the moment of judgement. It works with
+`significators`, `ruling`, and `relations`:
+
+```sh
+python3 cli.py ruling --local 2024-06-01T10:00 --zone Asia/Kuala_Lumpur \
+  --latitude 3.207 --longitude 101.727 --prashna 100
+```
+
 - **Planet view**, strongest first: houses occupied by the planet's star lord; the
   house the planet occupies; houses owned by the star lord; houses the planet owns.
 - **House grades**, for a house with occupants O and owner = sign lord of its cusp:

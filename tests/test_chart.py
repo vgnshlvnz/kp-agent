@@ -2,8 +2,8 @@ import unittest
 
 import swisseph as swe
 
-from chart import add_houses, chart_values, house_of
-from zodiac import VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS, lords_at
+from chart import add_houses, chart_values, horary_chart_values, house_of
+from zodiac import VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS, lords_at, sub_start
 from planets import ayanamsa_degrees
 
 
@@ -81,6 +81,30 @@ def _cusps(starts):
         {"house": house, "sidereal_longitude": start, "sign_lord": "Mars"}
         for house, start in enumerate(starts, start=1)
     ]
+
+
+class HoraryChartTests(unittest.TestCase):
+    def test_ascendant_is_the_sub_start_exactly(self):
+        # Sub 1 starts at 0 degrees, the boundary where float error would change the sub lord
+        for number in (1, 100, 249):
+            with self.subTest(number=number):
+                chart = horary_chart_values(sub_start(number), 13.0, JD_2006, "old-kp")
+                self.assertEqual(chart["ascendant"]["sidereal_longitude"], sub_start(number))
+                self.assertEqual(chart["ascendant"]["sub_lord"], sub_lord(sub_start(number)))
+
+    def test_cusps_are_placidus_from_that_ascendant(self):
+        chart = horary_chart_values(sub_start(100), 13.0, JD_2006, "old-kp")
+        self.assertEqual(len(chart["house_cusps"]), 12)
+        self.assertAlmostEqual(
+            chart["house_cusps"][0]["sidereal_longitude"], chart["ascendant"]["sidereal_longitude"], places=9
+        )
+        self.assertAlmostEqual(
+            chart["house_cusps"][9]["sidereal_longitude"], chart["mc"]["sidereal_longitude"], places=9
+        )
+
+    def test_latitude_limit_is_enforced(self):
+        with self.assertRaises(ValueError):
+            horary_chart_values(sub_start(1), 70.0, JD_2006, "old-kp")
 
 
 class HouseTests(unittest.TestCase):
