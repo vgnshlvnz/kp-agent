@@ -275,6 +275,26 @@ class CliTests(unittest.TestCase):
         for planet in output["planets"].values():
             self.assertIn("sub_lord", planet)
 
+    def test_chart_places_planets_in_houses_and_adds_mc(self):
+        result = run_cli(
+            "time",
+            "--local", "1992-03-11T06:14:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--longitude", "101.6869",
+            "--latitude", "3.139",
+            "--chart",
+            "--ayanamsa", "lahiri",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertIn("mc", output)
+        owned = sorted(
+            house for planet in output["planets"].values() for house in planet["houses_owned"]
+        )
+        self.assertEqual(owned, list(range(1, 13)))
+        for planet in output["planets"].values():
+            self.assertIn(planet["house"], range(1, 13))
+
     def test_planets_chart_needs_latitude_and_longitude(self):
         result = run_cli(
             "planets",

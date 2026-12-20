@@ -7,7 +7,7 @@ import sys
 from zoneinfo import ZoneInfoNotFoundError
 
 from ayanamsa import DEFAULT_AYANAMSA, SYSTEMS
-from chart import chart_values
+from chart import add_houses, chart_values
 from datetimelocation import (
     local_mean_sidereal_time,
     local_to_utc,
@@ -261,9 +261,9 @@ def main() -> None:
             jd, node=args.node, ayanamsa=args.ayanamsa, civil=local
         )
         if args.chart:
-            result.update(
-                chart_values(jd, args.latitude, args.longitude, args.ayanamsa, civil=local)
-            )
+            chart = chart_values(jd, args.latitude, args.longitude, args.ayanamsa, civil=local)
+            add_houses(positions["planets"], chart["house_cusps"])
+            result.update(chart)
         result.update(positions)
     except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
         parser.error(str(exc))

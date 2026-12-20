@@ -1,12 +1,15 @@
+import json
 import unittest
+from pathlib import Path
 
 import swisseph as swe
 
-from chart import chart_values
+from chart import add_houses, chart_values, house_of
 from zodiac import VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS, lords_at
 from planets import ayanamsa_degrees
 
 
+FIXTURES = Path(__file__).parent / "fixtures"
 JD_2006 = 2453736.5  # 2006-01-01 00:00 UT
 NAKSHATRA_SPAN = 360 / 27
 
@@ -74,6 +77,74 @@ class ChartTests(unittest.TestCase):
     def test_longitude_range_is_enforced(self):
         with self.assertRaisesRegex(ValueError, "longitude"):
             chart_values(JD_2006, 13.0, 181.0)
+
+
+def _cusps(starts):
+    return [
+        {"house": house, "sidereal_longitude": start, "sign_lord": "Mars"}
+        for house, start in enumerate(starts, start=1)
+    ]
+
+
+class HouseTests(unittest.TestCase):
+    def test_cusp_belongs_to_its_house_and_the_longitude_before_it_does_not(self):
+        cusps = _cusps([10 * house for house in range(12)])
+        self.assertEqual(house_of(20.0, cusps), 3)
+        self.assertEqual(house_of(19.999, cusps), 2)
+
+    def test_house_twelve_wraps_past_360_to_the_first_cusp(self):
+        cusps = _cusps([5 + 30 * house for house in range(12)])
+        self.assertEqual(house_of(340.0, cusps), 12)
+        self.assertEqual(house_of(4.999, cusps), 12)
+        self.assertEqual(house_of(5.0, cusps), 1)
+
+    def test_longitude_360_is_the_same_point_as_zero(self):
+        cusps = _cusps([5 + 30 * house for house in range(12)])
+        self.assertEqual(house_of(360.0, cusps), house_of(0.0, cusps))
+
+    def test_seven_grahas_own_every_house_exactly_once(self):
+        chart = chart_values(JD_2006, 13.0, 80.0, "lahiri")
+        planets = {
+            name: {"sidereal_longitude": longitude}
+            for name, longitude in zip(
+                ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"),
+                (10.0, 40.0, 80.0, 120.0, 160.0, 200.0, 240.0, 280.0, 320.0),
+            )
+        }
+        add_houses(planets, chart["house_cusps"])
+        owned = sorted(house for planet in planets.values() for house in planet["houses_owned"])
+        self.assertEqual(owned, list(range(1, 13)))
+        self.assertEqual(planets["Rahu"]["houses_owned"], [])
+        self.assertEqual(planets["Ketu"]["houses_owned"], [])
+
+
+class HousesGoldenTests(unittest.TestCase):
+    def test_cusps_ascendant_and_mc_match_kp_qt(self):
+        charts = json.loads((FIXTURES / "houses_golden.json").read_text())["charts"]
+        for golden in charts:
+            name = "lahiri" if golden["ayanamsa"] == "lahiri" else "old-kp"
+            # Old KP matches KP-Qt exactly. Lahiri differs by under 0.25 arcsec.
+            tolerance = 0.25 / 3600 if name == "lahiri" else 1e-6
+            with self.subTest(chart=golden["id"]):
+                chart = chart_values(golden["jd_ut"], golden["lat"], golden["lon"], name)
+                self.assertAlmostEqual(
+                    chart["ascendant"]["sidereal_longitude"], golden["asc"], delta=tolerance
+                )
+                self.assertAlmostEqual(
+                    chart["mc"]["sidereal_longitude"], golden["mc"], delta=tolerance
+                )
+                for ours, theirs in zip(chart["house_cusps"], golden["cusps"]):
+                    self.assertAlmostEqual(
+                        ours["sidereal_longitude"], theirs, delta=tolerance
+                    )
+
+    def test_golden_bodies_fall_in_houses_of_kp_qt_cusps(self):
+        charts = json.loads((FIXTURES / "houses_golden.json").read_text())["charts"]
+        for golden in charts:
+            cusps = _cusps(golden["cusps"])
+            for body, longitude in golden["bodies"].items():
+                with self.subTest(chart=golden["id"], body=body):
+                    self.assertIn(house_of(longitude, cusps), range(1, 13))
 
 
 if __name__ == "__main__":
