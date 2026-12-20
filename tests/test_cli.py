@@ -417,5 +417,31 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
 
 
+    def test_relations_output_has_conjunctions_aspects_and_nodes(self):
+        result = run_cli(
+            "relations",
+            "--local", "1992-03-11T06:14:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--latitude", "3.139",
+            "--longitude", "101.6869",
+            "--ayanamsa", "lahiri",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(set(output), {"conjunctions", "aspects", "nodes"})
+        self.assertEqual(set(output["nodes"]), {"Rahu", "Ketu"})
+        self.assertIn({"planets": ["Sun", "Venus"], "sign": "Aquarius"}, output["conjunctions"])
+        self.assertEqual(output["nodes"]["Rahu"]["star_lord"], "Ketu")
+
+    def test_relations_needs_latitude_and_longitude(self):
+        result = run_cli(
+            "relations",
+            "--local", "1992-03-11T06:14:00",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--longitude", "101.6869",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--latitude", result.stderr)
+
 if __name__ == "__main__":
     unittest.main()

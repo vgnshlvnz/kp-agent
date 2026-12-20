@@ -143,6 +143,27 @@ python3 cli.py time --local 1992-03-11T06:14:00 --zone Asia/Kuala_Lumpur \
   match exactly. Lahiri cusps match within 0.25 arcsecond, which is the difference
   between KP-Qt's Lahiri table and Swiss's Lahiri.
 
+## Relationships
+
+`relations.py` gives the relations between grahas. It needs the same date, zone,
+and ayanamsa inputs as `planets`, plus `--latitude` and `--longitude`, because
+house-based aspects need the house cusps.
+
+```sh
+python3 cli.py relations --local 1992-03-11T06:14:00 --zone Asia/Kuala_Lumpur \
+  --latitude 3.139 --longitude 101.6869 --ayanamsa lahiri
+```
+
+- **Conjunction**: two grahas in the same sign.
+- **Aspect**: Vedic drishti counted by house, as in KP-Qt's VPA table. Each graha
+  aspects the house 7th from it. Mars also aspects the 4th and 8th houses, Jupiter
+  the 5th and 9th, and Saturn the 3rd and 10th. Rahu and Ketu aspect the 7th only.
+- **Rahu and Ketu as agents**: the grahas each node conjoins, the grahas that aspect
+  it, and its sign lord and star lord.
+
+The output is one JSON object with `conjunctions`, `aspects` (each with
+`house_distance`), and `nodes`. Output is JSON only.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a
