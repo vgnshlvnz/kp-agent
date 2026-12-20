@@ -4,11 +4,12 @@ import argparse
 from datetime import datetime, timedelta, timezone
 import json
 import sys
-from zoneinfo import ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ayanamsa import DEFAULT_AYANAMSA, SYSTEMS
 from chart import add_houses, chart_values
 from datetimelocation import (
+    julian_day_to_utc,
     local_mean_sidereal_time,
     local_to_utc,
     mean_obliquity,
@@ -17,12 +18,14 @@ from datetimelocation import (
 from places import find_place
 from planets import NODE_BODIES, planetary_positions
 from relations import summarize as relations_summary
+from timing import LIFETIME_YEARS, YEAR_DAYS, balance_at_birth, periods, running
 from significators import GRADE_LEGEND, PLANET_VIEW_LABELS, summarize as significator_summary
 from zodiac import kp_table, lords_at
 
 
 SUBCOMMANDS = (
     "time", "planets", "range", "ayanamsas", "zodiac", "relations", "significators", "place",
+    "dasha", "running",
 )
 FORMATS = ("json", "text", "table")
 AYANAMSA_FORMATS = ("table", "json")
@@ -87,6 +90,41 @@ def _placed_planets(args: argparse.Namespace, parser: argparse.ArgumentParser) -
         parser.error(str(exc))
     add_houses(positions["planets"], chart["house_cusps"])
     return positions["planets"], chart["house_cusps"]
+
+
+def _iso(jd: float, zone: str) -> str:
+    return julian_day_to_utc(jd).replace(microsecond=0).astimezone(ZoneInfo(zone)).isoformat()
+
+
+def _jd_at_local(text: str, zone: str, parser: argparse.ArgumentParser) -> float:
+    try:
+        return utc_to_julian_day(local_to_utc(datetime.fromisoformat(text), zone))
+    except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
+        parser.error(str(exc))
+
+
+def _period_rows(rows: list[dict], zone: str) -> list[dict]:
+    return [
+        {
+            "level": row["level"],
+            "lord": row["lord"],
+            "start": _iso(row["start_jd"], zone),
+            "end": _iso(row["end_jd"], zone),
+        }
+        for row in rows
+    ]
+
+
+def _birth_moon(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[float, float]:
+    """Return the birth Julian day and the Moon's sidereal longitude at birth."""
+    birth_jd = _jd_at_local(args.local, args.zone, parser)
+    try:
+        moon = planetary_positions(
+            birth_jd, node=args.node, ayanamsa=args.ayanamsa, civil=datetime.fromisoformat(args.local)
+        )["planets"]["Moon"]["sidereal_longitude"]
+    except ValueError as exc:
+        parser.error(str(exc))
+    return birth_jd, moon
 
 
 def _names(items: list) -> str:
@@ -305,7 +343,59 @@ def main() -> None:
         "--format", choices=("text", "json"), default="text", help="Output format (default: text)"
     )
 
+    dasha_parser = subparsers.add_parser("dasha", help="Vimshottari balance at birth and dasha periods")
+    dasha_parser.add_argument("--local", required=True, help="Birth date and time, local, ISO format")
+    dasha_parser.add_argument("--zone", required=True, help="IANA time-zone ID of the birth place")
+    dasha_parser.add_argument("--from", dest="start", help="Window start, local (default: birth)")
+    dasha_parser.add_argument("--to", dest="end", help="Window end, local (default: 120 years after birth)")
+    dasha_parser.add_argument(
+        "--depth", type=int, choices=(1, 2, 3, 4), default=2,
+        help="Levels to list: 1 dasha, 2 bhukti, 3 antara, 4 sookshma (default: 2)",
+    )
+    _add_planet_arguments(dasha_parser)
+
+    running_parser = subparsers.add_parser("running", help="periods running on a date, and transits")
+    running_parser.add_argument("--local", required=True, help="Birth date and time, local, ISO format")
+    running_parser.add_argument("--zone", required=True, help="IANA time-zone ID of the birth place")
+    running_parser.add_argument("--at", required=True, help="Date and time to examine, local, ISO format")
+    _add_planet_arguments(running_parser)
+
     args = parser.parse_args(argv)
+
+    if args.command == "dasha":
+        birth_jd, moon = _birth_moon(args, parser)
+        start = _jd_at_local(args.start, args.zone, parser) if args.start else birth_jd
+        end = (
+            _jd_at_local(args.end, args.zone, parser) if args.end
+            else birth_jd + LIFETIME_YEARS * YEAR_DAYS
+        )
+        if end < start:
+            parser.error("--to must not be before --from")
+        rows = periods(birth_jd, moon, args.depth, start, end)
+        print(json.dumps({"balance": balance_at_birth(moon), "periods": _period_rows(rows, args.zone)}))
+        return
+
+    if args.command == "running":
+        birth_jd, moon = _birth_moon(args, parser)
+        at_jd = _jd_at_local(args.at, args.zone, parser)
+        chain = running(birth_jd, moon, at_jd)
+        try:
+            planets = planetary_positions(
+                at_jd, node=args.node, ayanamsa=args.ayanamsa, civil=datetime.fromisoformat(args.at)
+            )["planets"]
+        except ValueError as exc:
+            parser.error(str(exc))
+        names = list(dict.fromkeys(["Sun", "Moon", *(row["lord"] for row in chain)]))
+        transits = {
+            name: {key: planets[name][key] for key in ("sidereal_longitude", "sign", "star", "sub_lord")}
+            for name in names
+        }
+        print(json.dumps({
+            "at": _iso(at_jd, args.zone),
+            "running": _period_rows(chain, args.zone),
+            "transits": transits,
+        }))
+        return
 
     if args.command == "place":
         try:
