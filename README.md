@@ -207,6 +207,32 @@ python3 cli.py place Paris --country FR
 one place is rejected, with the candidates listed. The data includes cities with at
 least 15,000 people, so smaller places need their coordinates typed in.
 
+## Timing
+
+`timing.py` gives the Vimshottari timing. Dasha years are 365.25 days. The levels are
+**dasha** (mahadasha), **bhukti** (antardasha), **antara** (pratyantardasha), and
+**sookshma**. Each level divides its parent in proportion to years / 120, starting from the
+parent's lord. The first dasha starts at birth minus the time already elapsed in the Moon's
+star.
+
+```sh
+python3 cli.py dasha --local 1987-10-03T22:28:00 --zone Asia/Kolkata --depth 2
+python3 cli.py dasha --local 1987-10-03T22:28:00 --zone Asia/Kolkata --from 1990-01-01 --to 1995-01-01 --depth 4
+python3 cli.py running --local 1987-10-03T22:28:00 --zone Asia/Kolkata --at 1990-06-01T12:00:00
+```
+
+- `dasha` gives the balance at birth and the periods in the window. The default window is
+  birth to 120 years later. `--depth` sets the deepest level listed.
+- `running` gives the chain of periods containing `--at`, and the transits at that time. The
+  Sun, the Moon, and the lords of the four running levels each get their sidereal
+  longitude, sign, star, and sub lord.
+- Dates are shown in the birth time zone, with its UTC offset.
+
+**Open discrepancy.** The KP-Qt golden `pnre-child` chart matches to within 1.5 to 2.25 days,
+and KP-Qt gives only day-resolution dates. The `tc-dasa` chart is about 3.7 degrees off
+KP-Qt's Moon, so its first dasha starts in 2014 here and 2009 in KP-Qt. The test for it is
+marked as an expected failure until its birth time is checked.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a

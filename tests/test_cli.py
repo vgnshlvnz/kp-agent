@@ -510,5 +510,53 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--country needs --place", result.stderr)
 
+    def test_dasha_lists_balance_and_periods_to_the_requested_depth(self):
+        result = run_cli(
+            "dasha",
+            "--local", "1987-10-03T22:28:00",
+            "--zone", "Asia/Kolkata",
+            "--to", "1995-01-01",
+            "--depth", "1",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["balance"]["star_lord"], "Mars")
+        self.assertEqual([row["lord"] for row in output["periods"]], ["Mars", "Rahu"])
+        self.assertEqual({row["level"] for row in output["periods"]}, {"dasha"})
+        self.assertTrue(output["periods"][0]["start"].startswith("1984-04-28T12:01:44"))
+
+    def test_dasha_rejects_an_end_before_the_start(self):
+        result = run_cli(
+            "dasha",
+            "--local", "1987-10-03T22:28:00",
+            "--zone", "Asia/Kolkata",
+            "--from", "2000-01-01", "--to", "1990-01-01",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--to must not be before --from", result.stderr)
+
+    def test_running_gives_the_chain_and_transits(self):
+        result = run_cli(
+            "running",
+            "--local", "1987-10-03T22:28:00",
+            "--zone", "Asia/Kolkata",
+            "--at", "1990-06-01T12:00:00",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual([row["level"] for row in output["running"]],
+                         ["dasha", "bhukti", "antara", "sookshma"])
+        self.assertTrue({"Sun", "Moon"} <= set(output["transits"]))
+        for name in [row["lord"] for row in output["running"]]:
+            self.assertIn(name, output["transits"])
+        self.assertEqual(
+            set(output["transits"]["Sun"]), {"sidereal_longitude", "sign", "star", "sub_lord"}
+        )
+
+    def test_running_needs_a_zone(self):
+        result = run_cli("running", "--local", "1987-10-03T22:28:00", "--at", "1990-06-01T12:00:00")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--zone", result.stderr)
+
 if __name__ == "__main__":
     unittest.main()

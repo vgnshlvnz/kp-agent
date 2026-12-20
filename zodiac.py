@@ -55,6 +55,12 @@ def _subdivide(remainder: int, start: str, span: int) -> tuple[str, int, int]:
     raise AssertionError("unreachable")
 
 
+def star_fraction(sidereal_longitude: float) -> Fraction:
+    """Return how far through its star (0 up to 1) a sidereal longitude lies."""
+    units = math.floor(Fraction(sidereal_longitude) % 360 * UNITS_PER_DEGREE)
+    return Fraction(units % STAR_UNITS, STAR_UNITS)
+
+
 def lords_at(sidereal_longitude: float) -> dict:
     """Return the sign, star, sub, and sub-sub lords of a sidereal longitude."""
     units = math.floor(Fraction(sidereal_longitude) % 360 * UNITS_PER_DEGREE)
