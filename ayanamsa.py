@@ -6,9 +6,8 @@ Source files in KP-Qt:
   src/livedata/kpconst.cpp           product names and sidereal modes
   src/ephemeris/EphemerisEngine.cpp  siderealOffset = ayanamsa + nutation (Nil: 0)
 
-The nutation rows and zero-point rows were generated from astro.cpp. The golden
-values are tests/fixtures/ayanamsa_reference.json, which KP-Qt's
-tools/ayanamsa-ref writes for every system at nine epochs.
+The nutation rows and zero-point rows were generated from astro.cpp. KP-Qt is not
+an authority for KP-Agent, so no test checks these values against KP-Qt output.
 """
 
 from dataclasses import dataclass

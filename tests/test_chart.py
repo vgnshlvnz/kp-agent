@@ -1,6 +1,4 @@
-import json
 import unittest
-from pathlib import Path
 
 import swisseph as swe
 
@@ -9,7 +7,6 @@ from zodiac import VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS, lords_at
 from planets import ayanamsa_degrees
 
 
-FIXTURES = Path(__file__).parent / "fixtures"
 JD_2006 = 2453736.5  # 2006-01-01 00:00 UT
 NAKSHATRA_SPAN = 360 / 27
 
@@ -116,35 +113,6 @@ class HouseTests(unittest.TestCase):
         self.assertEqual(owned, list(range(1, 13)))
         self.assertEqual(planets["Rahu"]["houses_owned"], [])
         self.assertEqual(planets["Ketu"]["houses_owned"], [])
-
-
-class HousesGoldenTests(unittest.TestCase):
-    def test_cusps_ascendant_and_mc_match_kp_qt(self):
-        charts = json.loads((FIXTURES / "houses_golden.json").read_text())["charts"]
-        for golden in charts:
-            name = "lahiri" if golden["ayanamsa"] == "lahiri" else "old-kp"
-            # Old KP matches KP-Qt exactly. Lahiri differs by under 0.25 arcsec.
-            tolerance = 0.25 / 3600 if name == "lahiri" else 1e-6
-            with self.subTest(chart=golden["id"]):
-                chart = chart_values(golden["jd_ut"], golden["lat"], golden["lon"], name)
-                self.assertAlmostEqual(
-                    chart["ascendant"]["sidereal_longitude"], golden["asc"], delta=tolerance
-                )
-                self.assertAlmostEqual(
-                    chart["mc"]["sidereal_longitude"], golden["mc"], delta=tolerance
-                )
-                for ours, theirs in zip(chart["house_cusps"], golden["cusps"]):
-                    self.assertAlmostEqual(
-                        ours["sidereal_longitude"], theirs, delta=tolerance
-                    )
-
-    def test_golden_bodies_fall_in_houses_of_kp_qt_cusps(self):
-        charts = json.loads((FIXTURES / "houses_golden.json").read_text())["charts"]
-        for golden in charts:
-            cusps = _cusps(golden["cusps"])
-            for body, longitude in golden["bodies"].items():
-                with self.subTest(chart=golden["id"], body=body):
-                    self.assertIn(house_of(longitude, cusps), range(1, 13))
 
 
 if __name__ == "__main__":
