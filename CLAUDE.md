@@ -37,3 +37,4 @@ Attribution:
 - make sure the codebase is lean and easy to understand and maintain. Avoid unnecessary complexity and keep functions focused on a single responsibility.
 - do not compare KP-Qt's code directly for correctness; use it only as a reference for expected behavior where applicable.
 - Ensure that tests and fixtures reflect the intended behavior of the KP-Agent implementation, not KP-Qt's internal logic.
+- KP-Qt is an unfinished project. Its golden and reference data (tests/kp-golden, tools/ayanamsa-ref JSON, and similar) are not authoritative. KP-Agent does not have to match them, and a mismatch with them is not by itself a bug.
