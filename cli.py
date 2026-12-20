@@ -14,13 +14,16 @@ from datetimelocation import (
     mean_obliquity,
     utc_to_julian_day,
 )
+from places import find_place
 from planets import NODE_BODIES, planetary_positions
 from relations import summarize as relations_summary
 from significators import GRADE_LEGEND, PLANET_VIEW_LABELS, summarize as significator_summary
 from zodiac import kp_table, lords_at
 
 
-SUBCOMMANDS = ("time", "planets", "range", "ayanamsas", "zodiac", "relations", "significators")
+SUBCOMMANDS = (
+    "time", "planets", "range", "ayanamsas", "zodiac", "relations", "significators", "place",
+)
 FORMATS = ("json", "text", "table")
 AYANAMSA_FORMATS = ("table", "json")
 ZODIAC_FORMATS = ("table", "json")
@@ -49,24 +52,37 @@ def _add_planet_arguments(parser: argparse.ArgumentParser) -> None:
 
 def _add_placement_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--local", required=True, help="Local date and time in ISO format")
-    parser.add_argument("--zone", required=True, help="IANA time-zone ID")
     parser.add_argument("--fold", type=int, choices=(0, 1), help="Choose a repeated local time")
-    parser.add_argument(
-        "--latitude", required=True, type=float, help="Latitude in degrees, north positive"
-    )
-    parser.add_argument(
-        "--longitude", required=True, type=float, help="Longitude in degrees, east positive"
-    )
+    parser.add_argument("--place", help="Place name, looked up in the GeoNames city data")
+    parser.add_argument("--country", help="ISO country code, to choose between places with one name")
+    parser.add_argument("--zone", help="IANA time-zone ID (default: the place's zone)")
+    parser.add_argument("--latitude", type=float, help="Latitude in degrees, north positive")
+    parser.add_argument("--longitude", type=float, help="Longitude in degrees, east positive")
     _add_planet_arguments(parser)
 
 
+def _location(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[float, float, str]:
+    if args.place:
+        try:
+            place = find_place(args.place, args.country)
+        except ValueError as exc:
+            parser.error(str(exc))
+        return place["latitude"], place["longitude"], args.zone or place["timezone"]
+    if args.country:
+        parser.error("--country needs --place")
+    if args.latitude is None or args.longitude is None or args.zone is None:
+        parser.error("give --place, or --latitude, --longitude and --zone")
+    return args.latitude, args.longitude, args.zone
+
+
 def _placed_planets(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[dict, list[dict]]:
+    latitude, longitude, zone = _location(args, parser)
     try:
         local = datetime.fromisoformat(args.local)
-        utc = local_to_utc(local, args.zone, fold=args.fold)
+        utc = local_to_utc(local, zone, fold=args.fold)
         jd = utc_to_julian_day(utc)
         positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa, civil=local)
-        chart = chart_values(jd, args.latitude, args.longitude, args.ayanamsa, civil=local)
+        chart = chart_values(jd, latitude, longitude, args.ayanamsa, civil=local)
     except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
         parser.error(str(exc))
     add_houses(positions["planets"], chart["house_cusps"])
@@ -277,6 +293,10 @@ def main() -> None:
     )
     _add_placement_arguments(relations_parser)
 
+    place_parser = subparsers.add_parser("place", help="look up a place's coordinates and time zone")
+    place_parser.add_argument("name", help="Place name, for example Setapak")
+    place_parser.add_argument("--country", help="ISO country code, to choose between places with one name")
+
     significators_parser = subparsers.add_parser(
         "significators", help="planet view, house grades A-D, and cuspal signification"
     )
@@ -286,6 +306,14 @@ def main() -> None:
     )
 
     args = parser.parse_args(argv)
+
+    if args.command == "place":
+        try:
+            place = find_place(args.name, args.country)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(place))
+        return
 
     if args.command == "relations":
         planets, _ = _placed_planets(args, parser)
