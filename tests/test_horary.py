@@ -54,7 +54,7 @@ class HoraryCuspTests(unittest.TestCase):
         # at whichever geographic longitude has the horary ascendant on the horizon.
         obliquity = swe.calc_ut(JD, swe.ECL_NUT, swe.FLG_MOSEPH)[0][0]
         greenwich = swe.sidtime(JD) * 15
-        for latitude in (-60.0, KUALA_LUMPUR, 51.5):
+        for latitude in (-66.0, -60.0, KUALA_LUMPUR, 51.5, 66.0):
             for number in (1, 62, 147, 249):
                 with self.subTest(latitude=latitude, number=number):
                     horary = horary_chart(number, JD, latitude)
@@ -77,6 +77,17 @@ class HoraryCuspTests(unittest.TestCase):
         for latitude, longitude in ((KUALA_LUMPUR, 101.6869), (51.5, -0.12), (-33.87, 151.21)):
             _, ascmc = swe.houses(JD, latitude, longitude, b"P")
             self.assertLess(_gap(armc_of_ascendant(ascmc[0], latitude, obliquity), ascmc[2]), 1e-9)
+
+    def test_swiss_ephemeris_raises_the_horary_degree_at_the_derived_armc(self):
+        # horary_chart writes the exact ascendant over the Swiss value, so check the raw one.
+        obliquity = swe.calc_ut(JD, swe.ECL_NUT, swe.FLG_MOSEPH)[0][0]
+        for latitude in (-66.0, -33.87, 0.0, KUALA_LUMPUR, 51.5, 66.0):
+            for number in (1, 23, 62, 147, 189, 249):
+                with self.subTest(latitude=latitude, number=number):
+                    tropical = horary_chart(number, JD, latitude)["ascendant"]["tropical_longitude"]
+                    armc = armc_of_ascendant(tropical, latitude, obliquity)
+                    _, ascmc = swe.houses_armc(armc, latitude, obliquity, b"P")
+                    self.assertLess(_gap(ascmc[0], tropical), 1e-9)
 
     def test_cusp_one_is_the_ascendant_and_cusp_ten_is_the_mc(self):
         chart = horary_chart(147, JD, KUALA_LUMPUR)
