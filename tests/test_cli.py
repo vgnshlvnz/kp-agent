@@ -443,5 +443,46 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--latitude", result.stderr)
 
+    def test_significators_json_has_planets_houses_and_cusps(self):
+        result = run_cli(
+            "significators",
+            "--local", "1992-03-11T06:13:30",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--latitude", "3.19",
+            "--longitude", "101.72",
+            "--format", "json",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(set(output), {"planets", "houses", "cusps"})
+        self.assertEqual(len(output["houses"]), 12)
+        self.assertEqual(set(output["houses"]["7"]), {"owner", "A", "B", "C", "D"})
+
+    def test_significators_text_labels_each_grade(self):
+        result = run_cli(
+            "significators",
+            "--local", "1992-03-11T06:13:30",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--latitude", "3.19",
+            "--longitude", "101.72",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertIn("A = planets in the star of the occupants; B = occupants; "
+                      "C = planets in the star of the owner; D = owner",
+                      [line.strip() for line in lines])
+        for grade in ("A", "B", "C", "D"):
+            self.assertEqual(sum(1 for line in lines if line.startswith(f"    {grade}  ")), 12)
+
+    def test_significators_needs_latitude(self):
+        result = run_cli(
+            "significators",
+            "--local", "1992-03-11T06:13:30",
+            "--zone", "Asia/Kuala_Lumpur",
+            "--longitude", "101.72",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--latitude", result.stderr)
+
 if __name__ == "__main__":
     unittest.main()
