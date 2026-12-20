@@ -16,6 +16,7 @@ from datetimelocation import (
     utc_to_julian_day,
 )
 from places import find_place
+from ruling import day_of, ruling_planets, sunrise_jd
 from planets import NODE_BODIES, planetary_positions
 from relations import summarize as relations_summary
 from timing import LIFETIME_YEARS, YEAR_DAYS, balance_at_birth, periods, running
@@ -25,7 +26,7 @@ from zodiac import kp_table, lords_at
 
 SUBCOMMANDS = (
     "time", "planets", "range", "ayanamsas", "zodiac", "relations", "significators", "place",
-    "dasha", "running",
+    "dasha", "running", "sunrise", "ruling",
 )
 FORMATS = ("json", "text", "table")
 AYANAMSA_FORMATS = ("table", "json")
@@ -360,6 +361,15 @@ def main() -> None:
     running_parser.add_argument("--at", required=True, help="Date and time to examine, local, ISO format")
     _add_planet_arguments(running_parser)
 
+    sunrise_parser = subparsers.add_parser("sunrise", help="sunrise for the date, and the next sunrise")
+    _add_placement_arguments(sunrise_parser)
+
+    ruling_parser = subparsers.add_parser("ruling", help="ruling planets at a moment of judgement")
+    _add_placement_arguments(ruling_parser)
+    ruling_parser.add_argument(
+        "--sub", action="store_true", help="Also list the sub lords of the Lagna and the Moon"
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "dasha":
@@ -394,6 +404,35 @@ def main() -> None:
             "at": _iso(at_jd, args.zone),
             "running": _period_rows(chain, args.zone),
             "transits": transits,
+        }))
+        return
+
+    if args.command in ("sunrise", "ruling"):
+        latitude, longitude, zone = _location(args, parser)
+        try:
+            moment = datetime.fromisoformat(args.local)
+            if args.command == "sunrise":
+                day = moment.date()
+                rise = sunrise_jd(day, zone, latitude, longitude)
+                next_rise = sunrise_jd(day + timedelta(days=1), zone, latitude, longitude)
+                print(json.dumps({
+                    "date": day.isoformat(),
+                    "sunrise": _iso(rise, zone),
+                    "next_sunrise": _iso(next_rise, zone),
+                }))
+                return
+            utc = local_to_utc(moment, zone, fold=args.fold)
+            jd = utc_to_julian_day(utc)
+            positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa, civil=moment)
+            chart = chart_values(jd, latitude, longitude, args.ayanamsa, civil=moment)
+            day_lord, day_start = day_of(moment, zone, latitude, longitude)
+        except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
+            parser.error(str(exc))
+        print(json.dumps({
+            "moment": _iso(jd, zone),
+            "day_lord": day_lord,
+            "vedic_day_starts": _iso(day_start, zone),
+            **ruling_planets(positions["planets"], chart["ascendant"], day_lord, args.sub),
         }))
         return
 

@@ -224,6 +224,29 @@ python3 cli.py running --local 1987-10-03T22:28:00 --zone Asia/Kolkata --at 1990
   longitude, sign, star, and sub lord.
 - Dates are shown in the birth time zone, with its UTC offset.
 
+## Ruling planets
+
+`ruling.py` gives the sunrise and the ruling planets at a moment of judgement. Both take a
+place (`--place NAME`, or `--latitude` and `--longitude` with `--zone`).
+
+```sh
+python3 cli.py sunrise --local 1992-03-11 --zone Asia/Kuala_Lumpur --place Setapak
+python3 cli.py ruling --local 1992-03-11T06:13:30 --zone Asia/Kuala_Lumpur --place Setapak
+python3 cli.py ruling ... --sub        # also the sub lords of the Lagna and the Moon
+```
+
+- **Sunrise** is the disc centre on the horizon, with no refraction. `sunrise` gives the
+  sunrise of the date and the next sunrise.
+- **Vedic day** runs from sunrise to the next sunrise. A moment before the sunrise of its
+  date takes the previous date's weekday. `ruling` reports the day lord and the sunrise that
+  starts its day.
+- **Day lord**: Monday Moon, Tuesday Mars, Wednesday Mercury, Thursday Jupiter, Friday Venus,
+  Saturday Saturn, Sunday Sun.
+- **Ruling planets**, in order: Lagna star lord, Lagna sign lord, Moon star lord, Moon sign
+  lord, day lord. `--sub` adds the Lagna and Moon sub lords.
+- **Node agents**: Rahu or Ketu is an agent when it shares a sign with a ruling planet. A node
+  that is already a ruling planet is not listed twice.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a

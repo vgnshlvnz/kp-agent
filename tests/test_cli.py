@@ -558,5 +558,52 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--zone", result.stderr)
 
+    def test_sunrise_gives_the_date_and_the_next_sunrise(self):
+        result = run_cli("sunrise", "--local", "1992-03-11", "--zone", "Asia/Kuala_Lumpur", "--place", "Setapak")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["date"], "1992-03-11")
+        self.assertTrue(output["sunrise"].startswith("1992-03-11T07:24"))
+        self.assertTrue(output["next_sunrise"].startswith("1992-03-12T07:23"))
+
+    def test_ruling_gives_the_day_lord_factors_and_node_agents(self):
+        result = run_cli(
+            "ruling", "--local", "1992-03-11T06:13:30", "--zone", "Asia/Kuala_Lumpur",
+            "--place", "Setapak",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["day_lord"], "Mars")
+        self.assertEqual(
+            list(output["factors"]),
+            ["lagna_star_lord", "lagna_sign_lord", "moon_star_lord", "moon_sign_lord", "day_lord"],
+        )
+        self.assertEqual(output["factors"]["day_lord"], "Mars")
+        self.assertIn("node_agents", output)
+
+    def test_ruling_sub_option_adds_sub_lord_factors(self):
+        result = run_cli(
+            "ruling", "--local", "1992-03-11T06:13:30", "--zone", "Asia/Kuala_Lumpur",
+            "--place", "Setapak", "--sub",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        factors = json.loads(result.stdout)["factors"]
+        self.assertIn("lagna_sub_lord", factors)
+        self.assertIn("moon_sub_lord", factors)
+
+    def test_ruling_place_matches_its_coordinates(self):
+        common = ("ruling", "--local", "1992-03-11T06:13:30")
+        by_place = run_cli(*common, "--zone", "Asia/Kuala_Lumpur", "--place", "Setapak")
+        by_coordinates = run_cli(
+            *common, "--latitude", "3.207", "--longitude", "101.727", "--zone", "Asia/Kuala_Lumpur"
+        )
+        self.assertEqual(by_place.returncode, 0, by_place.stderr)
+        self.assertEqual(json.loads(by_place.stdout), json.loads(by_coordinates.stdout))
+
+    def test_ruling_needs_a_place_or_coordinates(self):
+        result = run_cli("ruling", "--local", "1992-03-11T06:13:30", "--zone", "Asia/Kuala_Lumpur")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--place", result.stderr)
+
 if __name__ == "__main__":
     unittest.main()
