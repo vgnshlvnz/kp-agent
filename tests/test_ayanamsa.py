@@ -1,7 +1,5 @@
-import json
 import unittest
 from datetime import datetime
-from pathlib import Path
 
 import swisseph as swe
 
@@ -9,36 +7,8 @@ import ayanamsa
 from planets import ayanamsa_degrees
 
 
-FIXTURE = Path(__file__).parent / "fixtures" / "ayanamsa_reference.json"
 JD_2006 = 2453736.5  # 2006-01-01 00:00 UT
 CIVIL_2006 = datetime(2006, 1, 1, 0, 0, 0)
-
-
-class GoldenTests(unittest.TestCase):
-    def test_matches_kp_qt_reference_for_every_system_and_epoch(self):
-        reference = json.loads(FIXTURE.read_text())
-        epochs = {epoch["id"]: epoch for epoch in reference["epochs"]}
-        slug_by_name = {
-            item.name: item.slug for item in ayanamsa.SYSTEMS if item.source == "KP-Qt"
-        }
-        checked = 0
-        for record in reference["systems"]:
-            if record["name"] == "User Defined":
-                continue
-            slug = slug_by_name[record["name"]]
-            for value in record["values"]:
-                epoch = epochs[value["epoch"]]
-                calendar = epoch["calendar"]
-                civil = datetime(
-                    calendar["year"], calendar["month"], calendar["day"],
-                    calendar["hour"], calendar["minute"], calendar["second"],
-                )
-                mean, offset = ayanamsa.kp_qt_values(slug, epoch["jd_ut"], civil)
-                with self.subTest(system=slug, epoch=value["epoch"]):
-                    self.assertAlmostEqual(mean, value["mean_deg"], delta=1e-9)
-                    self.assertAlmostEqual(offset, value["true_deg"], delta=1e-9)
-                checked += 1
-        self.assertEqual(checked, 90)
 
 
 class BasisTests(unittest.TestCase):

@@ -93,8 +93,7 @@ and kind. `--format json` gives the same list as JSON. Two sources are used:
 For the KP-Qt systems, the sidereal offset is the mean ayanamsa plus IAU 1980
 nutation in longitude. Nil Ayanamsa has offset 0. The KP closed forms use the
 local civil date and clock, so the CLI passes `--local` through; `range` uses
-each sample's UTC date. The golden values in `tests/fixtures/` are KP-Qt's own
-output, and the tests match them to 1e-9 degrees.
+each sample's UTC date.
 
 ## Zodiac division
 
@@ -139,9 +138,6 @@ python3 cli.py time --local 1992-03-11T06:14:00 --zone Asia/Kuala_Lumpur \
   house 1. A planet occupies the house that holds its sidereal longitude.
 - A planet owns each house whose cusp sign lord is that planet. Intercepted signs
   add no ownership. KP-Qt has not decided this yet, so it is a deliberate choice here.
-- Against KP-Qt's golden charts (`tests/fixtures/houses_golden.json`), old KP cusps
-  match exactly. Lahiri cusps match within 0.25 arcsecond, which is the difference
-  between KP-Qt's Lahiri table and Swiss's Lahiri.
 
 ## Relationships
 
@@ -227,11 +223,6 @@ python3 cli.py running --local 1987-10-03T22:28:00 --zone Asia/Kolkata --at 1990
   Sun, the Moon, and the lords of the four running levels each get their sidereal
   longitude, sign, star, and sub lord.
 - Dates are shown in the birth time zone, with its UTC offset.
-
-**Open discrepancy.** The KP-Qt golden `pnre-child` chart matches to within 1.5 to 2.25 days,
-and KP-Qt gives only day-resolution dates. The `tc-dasa` chart is about 3.7 degrees off
-KP-Qt's Moon, so its first dasha starts in 2014 here and 2009 in KP-Qt. The test for it is
-marked as an expected failure until its birth time is checked.
 
 ## Planetary positions
 

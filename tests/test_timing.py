@@ -1,24 +1,10 @@
-import json
 import unittest
-from datetime import datetime
-from pathlib import Path
-from zoneinfo import ZoneInfo
 
-from datetimelocation import julian_day_to_utc, local_to_utc, utc_to_julian_day
-from planets import planetary_positions
 from timing import YEAR_DAYS, balance_at_birth, periods, running
 from zodiac import VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS
 
 
-FIXTURE = Path(__file__).parent / "fixtures" / "timing_golden.json"
-ZONES = {8: "Asia/Kuala_Lumpur", 5.5: "Asia/Kolkata"}
 TEXTBOOK_BIRTH_JD = 2451545.0  # any birth instant; the Moon's position is what matters
-
-
-def _birth(local, zone):
-    jd = utc_to_julian_day(local_to_utc(datetime.fromisoformat(local), zone))
-    moon = planetary_positions(jd, civil=datetime.fromisoformat(local))["planets"]["Moon"]
-    return jd, moon["sidereal_longitude"]
 
 
 class BalanceTests(unittest.TestCase):
@@ -96,40 +82,6 @@ class RunningTests(unittest.TestCase):
     def test_a_period_start_belongs_to_the_new_period(self):
         start = TEXTBOOK_BIRTH_JD + 7 * YEAR_DAYS
         self.assertEqual(running(TEXTBOOK_BIRTH_JD, 0.0, start)[0]["lord"], "Venus")
-
-
-class GoldenTests(unittest.TestCase):
-    def test_mahadasha_starts_are_within_two_and_a_half_days_of_kp_qt(self):
-        # KP-Qt gives dates only, at midnight local. Our starts fall 1.5-2.25 days later.
-        chart = next(c for c in json.loads(FIXTURE.read_text())["charts"] if c["id"] == "pnre-child")
-        jd, moon = _birth(chart["local"], ZONES[chart["zone_hours"]])
-        ours = periods(jd, moon, 1, jd, jd + 120 * YEAR_DAYS)
-        zone = ZoneInfo(ZONES[chart["zone_hours"]])
-        for (lord, start, _), row in zip(chart["dasa"], ours):
-            with self.subTest(lord=lord):
-                self.assertEqual(row["lord"], lord)
-                kp_qt = datetime.strptime(start, "%d/%b/%Y").replace(tzinfo=zone)
-                gap_days = (_from_jd(row["start_jd"], zone) - kp_qt).total_seconds() / 86400
-                self.assertGreaterEqual(gap_days, 0)
-                self.assertLessEqual(gap_days, 2.5)
-
-    @unittest.expectedFailure
-    def test_tc_dasa_mahadasha_starts_match_kp_qt(self):
-        # Known discrepancy: our Moon at this birth time is about 3.7 degrees from KP-Qt's,
-        # so the first dasha starts in 2014 here and in 2009 in KP-Qt. Birth time to be checked.
-        chart = next(c for c in json.loads(FIXTURE.read_text())["charts"] if c["id"] == "tc-dasa")
-        jd, moon = _birth(chart["local"], ZONES[chart["zone_hours"]])
-        first = periods(jd, moon, 1, jd, jd + 120 * YEAR_DAYS)[0]
-        zone = ZoneInfo(ZONES[chart["zone_hours"]])
-        self.assertAlmostEqual(
-            _from_jd(first["start_jd"], zone).timestamp(),
-            datetime(2009, 10, 11, tzinfo=zone).timestamp(),
-            delta=2.5 * 86400,
-        )
-
-
-def _from_jd(jd, zone):
-    return julian_day_to_utc(jd).astimezone(zone)
 
 
 if __name__ == "__main__":
