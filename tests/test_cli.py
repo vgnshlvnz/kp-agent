@@ -194,6 +194,69 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("invalid choice", result.stderr)
 
+    def range_records(self, *extra):
+        result = run_cli(
+            "range",
+            "--start", "2006-01-01",
+            "--end", "2006-12-31",
+            "--step-days", "1",
+            *extra,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return [json.loads(line) for line in result.stdout.splitlines()]
+
+    def test_range_emits_one_sample_per_step(self):
+        result = run_cli(
+            "range",
+            "--start", "2006-01-01",
+            "--end", "2006-01-31",
+            "--step-days", "1",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        samples = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual(len(samples), 31)
+        self.assertEqual(samples[0]["utc"], "2006-01-01T00:00:00+00:00")
+        self.assertEqual(samples[-1]["utc"], "2006-01-31T00:00:00+00:00")
+        self.assertIn("Mercury", samples[0]["planets"])
+
+    def test_range_reports_retrograde_changes_consistent_with_samples(self):
+        records = self.range_records()
+        samples = {record["utc"]: record["planets"] for record in records if "planets" in record}
+        events = [record for record in records if "event" in record]
+        self.assertTrue(any(e["body"] == "Mercury" and e["event"] == "retrograde_start" for e in events))
+        for event in events:
+            with self.subTest(event=event):
+                before, after = event["between"]
+                body = event["body"]
+                self.assertNotEqual(
+                    samples[before][body]["retrograde"], samples[after][body]["retrograde"]
+                )
+                self.assertEqual(
+                    samples[after][body]["retrograde"], event["event"] == "retrograde_start"
+                )
+
+    def test_mean_node_has_no_retrograde_events(self):
+        records = self.range_records()
+        bodies = {e["body"] for e in records if "event" in e}
+        self.assertNotIn("Rahu", bodies)
+        self.assertNotIn("Ketu", bodies)
+
+    def test_range_rejects_bad_input(self):
+        cases = (
+            (("--start", "2006-02-01", "--end", "2006-01-01", "--step-days", "1"), "must not be before"),
+            (("--start", "2006-01-01", "--end", "2006-02-01", "--step-days", "0"), "at least 1"),
+            (("--start", "1900-01-01", "--end", "2100-01-01", "--step-days", "1"), "limit"),
+            (("--start", "2006-13-01", "--end", "2006-02-01", "--step-days", "1"), "invalid ISO date"),
+            (("--start", "2006-01-01T00:00+00:00", "--end", "2006-02-01", "--step-days", "1"), "time zone"),
+        )
+        for args, message in cases:
+            with self.subTest(args=args):
+                result = run_cli("range", *args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(message, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("Traceback", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
