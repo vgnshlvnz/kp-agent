@@ -2,7 +2,10 @@ import unittest
 
 import swisseph as swe
 
-from chart import add_houses, chart_values, house_of
+import chart
+import zodiac
+
+from chart import add_houses, chart_values, horary_chart_values, house_of
 from zodiac import VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS, lords_at
 from planets import ayanamsa_degrees
 
@@ -113,6 +116,48 @@ class HouseTests(unittest.TestCase):
         self.assertEqual(owned, list(range(1, 13)))
         self.assertEqual(planets["Rahu"]["houses_owned"], [])
         self.assertEqual(planets["Ketu"]["houses_owned"], [])
+
+
+class HoraryChartTests(unittest.TestCase):
+    def test_ascendant_is_the_start_of_the_numbered_sub(self):
+        rows = zodiac.kp_table()
+        for number in (1, 4, 100, 249):
+            with self.subTest(number=number):
+                chart = horary_chart_values(number, JD_2006, 3.139)
+                ascendant = chart["ascendant"]
+                self.assertEqual(ascendant["sidereal_longitude"], rows[number - 1]["from"])
+                self.assertEqual(ascendant["sub_lord"], rows[number - 1]["sub_lord"])
+                self.assertEqual(chart["house_cusps"][0]["sub_lord"], rows[number - 1]["sub_lord"])
+
+    def test_a_normal_charts_cusps_are_reproduced_from_its_ascendant_alone(self):
+        latitude = 13.0
+        normal = chart_values(JD_2006, latitude, 80.0, "lahiri")
+        obliquity = swe.calc_ut(JD_2006, swe.ECL_NUT, swe.FLG_MOSEPH)[0][0]
+        armc = chart._armc_for_ascendant(normal["ascendant"]["tropical_longitude"], latitude, obliquity)
+        cusps, _ = swe.houses_armc(armc, latitude, obliquity, b"P")
+        for expected, cusp in zip(normal["house_cusps"], cusps):
+            self.assertAlmostEqual(cusp, expected["tropical_longitude"], places=6)
+
+    def test_cusps_run_in_order_around_the_circle(self):
+        chart = horary_chart_values(57, JD_2006, 3.139)
+        longitudes = [cusp["sidereal_longitude"] for cusp in chart["house_cusps"]]
+        steps = [(longitudes[(i + 1) % 12] - longitudes[i]) % 360 for i in range(12)]
+        self.assertTrue(all(0 < step < 180 for step in steps))
+        self.assertAlmostEqual(sum(steps), 360)
+
+    def test_house_one_cusp_sits_opposite_house_seven(self):
+        chart = horary_chart_values(57, JD_2006, 3.139)
+        cusps = chart["house_cusps"]
+        self.assertAlmostEqual(
+            (cusps[6]["sidereal_longitude"] - cusps[0]["sidereal_longitude"]) % 360, 180, places=6
+        )
+
+    def test_number_and_latitude_are_validated(self):
+        for number in (0, 250, -1):
+            with self.subTest(number=number), self.assertRaises(ValueError):
+                horary_chart_values(number, JD_2006, 3.139)
+        with self.assertRaises(ValueError):
+            horary_chart_values(1, JD_2006, 70.0)
 
 
 if __name__ == "__main__":

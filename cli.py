@@ -7,7 +7,7 @@ import sys
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ayanamsa import DEFAULT_AYANAMSA, SYSTEMS
-from chart import add_houses, chart_values
+from chart import add_houses, chart_values, horary_chart_values
 from datetimelocation import (
     julian_day_to_utc,
     local_mean_sidereal_time,
@@ -65,6 +65,14 @@ def _add_placement_arguments(parser: argparse.ArgumentParser) -> None:
     _add_planet_arguments(parser)
 
 
+def _add_horary_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--horary", type=int, metavar="N",
+        help="Horary number 1-249: its sub's start is the ascendant, with Placidus cusps for the "
+             "latitude (implies --chart); planets stay at --local",
+    )
+
+
 def _location(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[float, float, str]:
     if args.place:
         try:
@@ -79,6 +87,15 @@ def _location(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tupl
     return args.latitude, args.longitude, args.zone
 
 
+def _chart_at(
+    args: argparse.Namespace, jd: float, latitude: float, longitude: float | None, local: datetime
+) -> dict:
+    """Return the chart at jd, or the horary chart for args.horary when it is given."""
+    if args.horary is not None:
+        return horary_chart_values(args.horary, jd, latitude, args.ayanamsa, civil=local)
+    return chart_values(jd, latitude, longitude, args.ayanamsa, civil=local)
+
+
 def _placed_planets(args: argparse.Namespace, parser: argparse.ArgumentParser) -> tuple[dict, list[dict]]:
     latitude, longitude, zone = _location(args, parser)
     try:
@@ -86,7 +103,7 @@ def _placed_planets(args: argparse.Namespace, parser: argparse.ArgumentParser) -
         utc = local_to_utc(local, zone, fold=args.fold)
         jd = utc_to_julian_day(utc)
         positions = planetary_positions(jd, node=args.node, ayanamsa=args.ayanamsa, civil=local)
-        chart = chart_values(jd, latitude, longitude, args.ayanamsa, civil=local)
+        chart = _chart_at(args, jd, latitude, longitude, local)
     except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
         parser.error(str(exc))
     add_houses(positions["planets"], chart["house_cusps"])
@@ -168,6 +185,7 @@ def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--latitude", type=float, help="Latitude in degrees, north positive (with --chart)"
     )
+    _add_horary_argument(parser)
 
 
 def _range_lines(
@@ -331,6 +349,7 @@ def main() -> None:
         "relations", help="conjunctions, aspects, and Rahu/Ketu agents"
     )
     _add_placement_arguments(relations_parser)
+    _add_horary_argument(relations_parser)
 
     place_parser = subparsers.add_parser("place", help="look up a place's coordinates and time zone")
     place_parser.add_argument("name", help="Place name, for example Setapak")
@@ -340,6 +359,7 @@ def main() -> None:
         "significators", help="planet view, house grades A-D, and cuspal signification"
     )
     _add_placement_arguments(significators_parser)
+    _add_horary_argument(significators_parser)
     significators_parser.add_argument(
         "--format", choices=("text", "json"), default="text", help="Output format (default: text)"
     )
@@ -480,7 +500,11 @@ def main() -> None:
         print("\n".join(lines))
         return
 
-    if args.chart and (args.latitude is None or args.longitude is None):
+    if args.horary is not None:
+        args.chart = True
+        if args.latitude is None:
+            parser.error("--horary requires --latitude")
+    elif args.chart and (args.latitude is None or args.longitude is None):
         parser.error("--chart requires --latitude and --longitude")
 
     try:
@@ -495,7 +519,7 @@ def main() -> None:
             jd, node=args.node, ayanamsa=args.ayanamsa, civil=local
         )
         if args.chart:
-            chart = chart_values(jd, args.latitude, args.longitude, args.ayanamsa, civil=local)
+            chart = _chart_at(args, jd, args.latitude, args.longitude, local)
             add_houses(positions["planets"], chart["house_cusps"])
             result.update(chart)
         result.update(positions)

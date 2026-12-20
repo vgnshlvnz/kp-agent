@@ -247,6 +247,31 @@ python3 cli.py ruling ... --sub        # also the sub lords of the Lagna and the
 - **Node agents**: Rahu or Ketu is an agent when it shares a sign with a ruling planet. A node
   that is already a ruling planet is not listed twice.
 
+## Horary (prashna)
+
+A horary number from 1 to 249 stands for a row of the KP sub table. The start of that
+row's sub is the ascendant, and the other cusps are derived for the astrologer's
+latitude. Planets are taken for the moment of judgement (`--local`).
+
+```sh
+python3 cli.py planets --local 2026-12-20T10:00:00 --zone Asia/Kuala_Lumpur \
+  --horary 100 --latitude 3.139
+python3 cli.py relations --local 2026-12-20T10:00:00 --zone Asia/Kuala_Lumpur --place Setapak --horary 100
+python3 cli.py significators ... --horary 100
+```
+
+- `--horary N` works with `time`, `planets`, `relations`, and `significators`. It implies
+  `--chart`, so `time` and `planets` need `--latitude` but not `--longitude`.
+- The ascendant is the sub's exact start, so its sub lord is that row's sub lord. The 6 rows
+  split at a sign boundary use the start of their own piece.
+- Cusps are Placidus, from `swe.houses_armc` with the sidereal time at which the ascendant
+  rises at that latitude. The ayanamsa and obliquity come from the moment of judgement, and
+  Placidus limits apply (latitude within ±66.5°).
+- Houses, relations, and significators then run on those cusps as normal. `ruling`, `dasha`,
+  and `running` do not take `--horary`: they use the moment of judgement.
+- In Python, `chart.horary_chart_values(number, jd_ut, latitude)` returns the same
+  `ascendant`, `mc`, and `house_cusps` as `chart_values`.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a

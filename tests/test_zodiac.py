@@ -72,5 +72,19 @@ class LookupTests(unittest.TestCase):
             zodiac.lords_at(float("nan"))
 
 
+class SubStartTests(unittest.TestCase):
+    def test_sub_start_is_the_table_row_start_and_carries_its_sub_lord(self):
+        for row in zodiac.kp_table():
+            with self.subTest(no=row["no"]):
+                start = zodiac.sub_start(row["no"])
+                self.assertEqual(float(start), row["from"])
+                self.assertEqual(zodiac.lords_at(start)["sub_lord"], row["sub_lord"])
+
+    def test_numbers_outside_1_to_249_are_rejected(self):
+        for number in (0, 250):
+            with self.subTest(number=number), self.assertRaises(ValueError):
+                zodiac.sub_start(number)
+
+
 if __name__ == "__main__":
     unittest.main()

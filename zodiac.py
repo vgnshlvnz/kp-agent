@@ -79,8 +79,8 @@ def lords_at(sidereal_longitude: float) -> dict:
     }
 
 
-def kp_table() -> list[dict]:
-    """Return the 249 sub rows: 243 subs, with the 6 that cross a sign split in two."""
+def _table_rows() -> list[dict]:
+    """Return the 249 sub rows with exact unit positions."""
     rows = []
     for star in range(27):
         star_lord = VIMSHOTTARI_ORDER[star % 9]
@@ -94,8 +94,8 @@ def kp_table() -> list[dict]:
                 piece_end = min(end, sign_end)
                 rows.append({
                     "no": len(rows) + 1,
-                    "from": position / UNITS_PER_DEGREE,
-                    "to": piece_end / UNITS_PER_DEGREE,
+                    "from_units": position,
+                    "to_units": piece_end,
                     "sign": SIGNS[position // SIGN_UNITS],
                     "star": STAR_NAMES[star],
                     "star_lord": star_lord,
@@ -103,3 +103,23 @@ def kp_table() -> list[dict]:
                 })
                 position = piece_end
     return rows
+
+
+def kp_table() -> list[dict]:
+    """Return the 249 sub rows: 243 subs, with the 6 that cross a sign split in two."""
+    return [
+        {
+            "no": row["no"],
+            "from": row["from_units"] / UNITS_PER_DEGREE,
+            "to": row["to_units"] / UNITS_PER_DEGREE,
+            **{key: row[key] for key in ("sign", "star", "star_lord", "sub_lord")},
+        }
+        for row in _table_rows()
+    ]
+
+
+def sub_start(number: int) -> Fraction:
+    """Return the exact starting sidereal longitude of row number (1 to 249) of the sub table."""
+    if not 1 <= number <= 249:
+        raise ValueError("number must be between 1 and 249")
+    return Fraction(_table_rows()[number - 1]["from_units"], UNITS_PER_DEGREE)

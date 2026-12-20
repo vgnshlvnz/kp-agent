@@ -605,5 +605,37 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--place", result.stderr)
 
+    def test_horary_replaces_cusps_and_keeps_planets_at_the_moment(self):
+        common = ("planets", "--local", "2026-12-20T10:00:00", "--zone", "Asia/Kuala_Lumpur")
+        normal = run_cli(*common, "--chart", "--latitude", "3.139", "--longitude", "101.6869")
+        horary = run_cli(*common, "--horary", "100", "--latitude", "3.139")
+        self.assertEqual(horary.returncode, 0, horary.stderr)
+        normal, horary = json.loads(normal.stdout), json.loads(horary.stdout)
+        self.assertEqual(horary["ascendant"]["sidereal_longitude"], 144.0)
+        self.assertEqual(horary["house_cusps"][0]["sub_lord"], "Mercury")
+        self.assertNotEqual(horary["house_cusps"], normal["house_cusps"])
+        for name, planet in normal["planets"].items():
+            self.assertEqual(horary["planets"][name]["sidereal_longitude"], planet["sidereal_longitude"])
+        self.assertEqual(horary["planets"]["Moon"]["house"], 8)
+
+    def test_horary_runs_through_relations_and_significators(self):
+        common = ("--local", "2026-12-20T10:00:00", "--zone", "Asia/Kuala_Lumpur", "--place", "Setapak")
+        relations = run_cli("relations", *common, "--horary", "100")
+        self.assertEqual(relations.returncode, 0, relations.stderr)
+        normal = run_cli("significators", *common, "--format", "json")
+        horary = run_cli("significators", *common, "--format", "json", "--horary", "100")
+        self.assertEqual(horary.returncode, 0, horary.stderr)
+        self.assertNotEqual(json.loads(horary.stdout)["cusps"], json.loads(normal.stdout)["cusps"])
+
+    def test_horary_rejects_bad_numbers_and_a_missing_latitude(self):
+        common = ("planets", "--local", "2026-12-20T10:00:00", "--zone", "Asia/Kuala_Lumpur")
+        bad = run_cli(*common, "--horary", "250", "--latitude", "3.139")
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("1 and 249", bad.stderr)
+        missing = run_cli(*common, "--horary", "100")
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("--latitude", missing.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
