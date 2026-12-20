@@ -605,5 +605,45 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--place", result.stderr)
 
+    def test_horary_chart_takes_the_ascendant_from_the_number(self):
+        result = run_cli(
+            "time", "--local", "2026-12-20T10:00:00", "--zone", "Asia/Kuala_Lumpur",
+            "--latitude", "3.207", "--longitude", "101.727", "--chart", "--horary", "1",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["horary_number"], 1)
+        self.assertEqual(output["ascendant"]["sidereal_longitude"], 0.0)
+        self.assertEqual(output["house_cusps"][0]["sub_lord"], "Ketu")
+        self.assertIn("house", output["planets"]["Moon"])
+
+    def test_horary_runs_significators_on_the_horary_cusps(self):
+        common = ("significators", "--local", "2026-12-20T10:00:00", "--place", "Setapak", "--format", "json")
+        natal = json.loads(run_cli(*common).stdout)
+        horary = run_cli(*common, "--horary", "249")
+        self.assertEqual(horary.returncode, 0, horary.stderr)
+        self.assertEqual(json.loads(horary.stdout)["cusps"]["1"]["sub_lord"], "Saturn")
+        self.assertNotEqual(json.loads(horary.stdout)["cusps"], natal["cusps"])
+
+    def test_horary_ruling_keeps_the_rising_lagna_and_reports_the_horary_one(self):
+        common = ("ruling", "--local", "2026-12-20T10:00:00", "--place", "Setapak")
+        plain = json.loads(run_cli(*common).stdout)
+        result = run_cli(*common, "--horary", "100")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["factors"], plain["factors"])
+        self.assertEqual(output["horary_ascendant"]["sidereal_longitude"], 144.0)
+
+    def test_horary_rejects_bad_numbers_and_needs_chart(self):
+        bad = run_cli("relations", "--local", "2026-12-20T10:00:00", "--place", "Setapak", "--horary", "250")
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("between 1 and 249", bad.stderr)
+        no_chart = run_cli(
+            "time", "--local", "2026-12-20T10:00:00", "--zone", "UTC", "--longitude", "1", "--horary", "5"
+        )
+        self.assertEqual(no_chart.returncode, 2)
+        self.assertIn("--horary needs --chart", no_chart.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

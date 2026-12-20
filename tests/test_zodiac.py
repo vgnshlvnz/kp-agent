@@ -25,6 +25,24 @@ class KpTableTests(unittest.TestCase):
         self.assertEqual({row["sub_lord"] for row in splits}, {"Rahu", "Moon"})
 
 
+class HoraryNumberTests(unittest.TestCase):
+    def test_every_number_starts_its_row_and_looks_up_to_that_sub(self):
+        for row in zodiac.kp_table():
+            with self.subTest(number=row["no"]):
+                longitude = zodiac.horary_longitude(row["no"])
+                self.assertAlmostEqual(longitude, row["from"], places=9)
+                lords = zodiac.lords_at(longitude)
+                self.assertEqual(
+                    (lords["sign"], lords["star"], lords["sub_lord"]),
+                    (row["sign"], row["star"], row["sub_lord"]),
+                )
+
+    def test_numbers_outside_1_to_249_are_rejected(self):
+        for number in (0, 250):
+            with self.assertRaisesRegex(ValueError, "between 1 and 249"):
+                zodiac.horary_longitude(number)
+
+
 class LookupTests(unittest.TestCase):
     def test_longitude_zero_is_first_star_and_sign(self):
         self.assertEqual(

@@ -79,6 +79,20 @@ def lords_at(sidereal_longitude: float) -> dict:
     }
 
 
+def horary_longitude(number: int) -> float:
+    """Return the sidereal longitude where row `number` (1-249) of the KP table starts.
+
+    The float is rounded up when needed, so lords_at gives that row's sub.
+    """
+    if not 1 <= number <= 249:
+        raise ValueError("horary number must be between 1 and 249")
+    start = round(kp_table()[number - 1]["from"] * UNITS_PER_DEGREE)
+    longitude = float(Fraction(start, UNITS_PER_DEGREE))
+    if Fraction(longitude) * UNITS_PER_DEGREE < start:
+        longitude = math.nextafter(longitude, math.inf)
+    return longitude
+
+
 def kp_table() -> list[dict]:
     """Return the 249 sub rows: 243 subs, with the 6 that cross a sign split in two."""
     rows = []

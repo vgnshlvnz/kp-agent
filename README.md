@@ -247,6 +247,28 @@ python3 cli.py ruling ... --sub        # also the sub lords of the Lagna and the
 - **Node agents**: Rahu or Ketu is an agent when it shares a sign with a ruling planet. A node
   that is already a ruling planet is not listed twice.
 
+## Horary (prashna)
+
+`--horary N` (1 to 249) builds a KP horary chart. It works with `relations`,
+`significators`, `ruling`, and `time`/`planets --chart`.
+
+```sh
+python3 cli.py significators --local 2026-12-20T10:00:00 --place Setapak --horary 100
+python3 cli.py time --local 2026-12-20T10:00:00 --zone Asia/Kuala_Lumpur \
+  --latitude 3.207 --longitude 101.727 --chart --horary 100
+```
+
+- **Ascendant**: the starting sidereal longitude of row N of the 249-row sub table
+  (`zodiac --table`). For example, 1 is 0° Aries and 100 is 144° (Leo, Purva Phalguni,
+  Mercury sub).
+- **Other cusps**: Placidus cusps for the astrologer's latitude. They use the sidereal
+  time at which that ascendant rises, with the true obliquity and the ayanamsa of the
+  moment of judgement. The longitude does not affect the cusps.
+- **Planets** are taken for `--local`, the moment of judgement, and houses, relations,
+  and significators then run as normal on the horary cusps.
+- **Ruling planets** keep the Lagna actually rising at the moment of judgement. With
+  `--horary`, `ruling` also reports `horary_ascendant`.
+
 ## Planetary positions
 
 `planets.py` returns tropical and KP sidereal longitudes, daily speed, and a

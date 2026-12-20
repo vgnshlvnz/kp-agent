@@ -2,8 +2,8 @@ import unittest
 
 import swisseph as swe
 
-from chart import add_houses, chart_values, house_of
-from zodiac import VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS, lords_at
+from chart import add_houses, chart_values, horary_chart_values, house_of
+from zodiac import VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS, horary_longitude, lords_at
 from planets import ayanamsa_degrees
 
 
@@ -74,6 +74,31 @@ class ChartTests(unittest.TestCase):
     def test_longitude_range_is_enforced(self):
         with self.assertRaisesRegex(ValueError, "longitude"):
             chart_values(JD_2006, 13.0, 181.0)
+
+
+class HoraryChartTests(unittest.TestCase):
+    def test_ascendant_is_the_start_of_the_numbered_sub(self):
+        chart = horary_chart_values(100, JD_2006, 13.0, "lahiri")
+        self.assertEqual(chart["ascendant"]["sidereal_longitude"], horary_longitude(100))
+        self.assertEqual(chart["house_cusps"][0]["sidereal_longitude"], horary_longitude(100))
+        self.assertEqual(chart["house_cusps"][0]["house"], 1)
+
+    def test_cusps_match_the_natal_chart_of_the_place_where_that_ascendant_rises(self):
+        obliquity = swe.calc_ut(JD_2006, swe.ECL_NUT)[0][0]
+        for number in (1, 57, 130, 249):
+            for latitude in (-40.0, 3.2, 51.5):
+                with self.subTest(number=number, latitude=latitude):
+                    horary = horary_chart_values(number, JD_2006, latitude, "lahiri")
+                    armc = swe.cotrans((horary["mc"]["tropical_longitude"], 0.0, 1.0), -obliquity)[0]
+                    longitude = (armc - swe.sidtime(JD_2006) * 15 + 180) % 360 - 180
+                    natal = chart_values(JD_2006, latitude, longitude, "lahiri")
+                    for got, expected in zip(horary["house_cusps"], natal["house_cusps"]):
+                        gap = (got["sidereal_longitude"] - expected["sidereal_longitude"] + 180) % 360 - 180
+                        self.assertAlmostEqual(gap, 0, places=6)
+
+    def test_latitude_limit_is_enforced(self):
+        with self.assertRaisesRegex(ValueError, "latitude"):
+            horary_chart_values(1, JD_2006, 70.0)
 
 
 def _cusps(starts):
